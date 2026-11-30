@@ -21,7 +21,7 @@ The 23 circuits are not all the same kind of thing. Some are ordinary multi-inpu
 
 ## Group A — functional circuits (headline)
 
-6 of 14 verified functional circuits improved - 4 distinct designs: 20→14 gates, 22.0% gas/step (deployed 2x: #3968, #4746); 652→644 gates, 1.2% gas/step (deployed 2x: #5, #8); 2355→2340 gates, 0.6% gas/step (#3); 5996→5584 gates, 6.9% gas/step (#9). 8 already optimal. 0 unproven (listed separately below, not counted here). Best reduction: 30.0%. Verified gas saved: 1,037,773 gas/step (455 gates saved total).
+6 of 14 verified functional circuits improved - 4 distinct designs: 20→14 gates, 22.0% gas/step (deployed 2x: #3968, #4746); 652→644 gates, 1.2% gas/step (deployed 2x: #5, #8); 2355→2340 gates, 0.6% gas/step (#3); 5996→5584 gates, 6.9% gas/step (#9). 8 already optimal. 0 unproven. Best reduction: 30.0%. Verified gas saved: 1,037,773 gas/step (455 gates saved total).
 
 | id | processor | nIn/nOut | gates before→after | reduction | depth before→after | chunks before→after | equivalent | method | runtime |
 |---|---|---|---|---|---|---|---|---|---|
@@ -44,7 +44,7 @@ The 23 circuits are not all the same kind of thing. Some are ordinary multi-inpu
 
 These are the source site's own physics-measurement constructions (or, for #66, a shape strongly resembling one) - not hand-written functions. Included for completeness and transparency, but **excluded from the headline** because optimizing a NAND chain or deduplicating 10,000 identical redundant gates is not a meaningful demonstration of Forgeout's optimizer.
 
-8 of 9 verified circuits improved - 6 distinct designs: 500→1 gates, 98.1% gas/step (#6464); 709→1 gates, 98.7% gas/step (#3079); 1303→1 gates, 99.3% gas/step (#4859); 4983→1 gates, 99.8% gas/step (#731); 6821→1 gates, 99.9% gas/step (#782); 10000→1 gates, 99.9% gas/step (deployed 3x: #288, #314, #1387). 1 already optimal. 0 unproven (listed separately below, not counted here). Best reduction: 100.0%. Verified gas saved: 101,058,573 gas/step (44,308 gates saved total).
+8 of 9 verified circuits improved - 6 distinct designs: 500→1 gates, 98.1% gas/step (#6464); 709→1 gates, 98.7% gas/step (#3079); 1303→1 gates, 99.3% gas/step (#4859); 4983→1 gates, 99.8% gas/step (#731); 6821→1 gates, 99.9% gas/step (#782); 10000→1 gates, 99.9% gas/step (deployed 3x: #288, #314, #1387). 1 already optimal. 0 unproven. Best reduction: 100.0%. Verified gas saved: 101,058,573 gas/step (44,308 gates saved total).
 
 | id | processor | nIn/nOut | gates before→after | reduction | depth before→after | chunks before→after | equivalent | method | runtime |
 |---|---|---|---|---|---|---|---|---|---|

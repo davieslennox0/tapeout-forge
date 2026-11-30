@@ -102,7 +102,9 @@ function headlineLine(g: GroupStats): string {
     `${g.improved.length} of ${g.verified.length} verified${g.label === "A" ? " functional" : ""} circuits improved` +
       (g.improved.length ? ` - ${describeDesigns(g.improved)}` : ""),
     `${g.alreadyOptimal.length} already optimal`,
-    `${g.unprovenEquiv.length} unproven (listed separately below, not counted here)`,
+    g.unprovenEquiv.length
+      ? `${g.unprovenEquiv.length} unproven (listed separately below, not counted here)`
+      : "0 unproven",
   ];
   return (
     parts.join(". ") +
