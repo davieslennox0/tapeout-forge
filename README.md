@@ -1,5 +1,7 @@
 # Forgeout
 
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+
 A compiler/optimizer/equivalence-checker for [TapeOut](https://tapeout.net) circuits on X Layer.
 Built for the X Layer TapeOut Accelerate hackathon (Oct 16 - Dec 7 2026).
 
@@ -199,3 +201,7 @@ BUILD.md (single source of truth, full phase history) - docs/FABX-REPLAY.md - do
 - docs/BEAT-VERIFY.md - docs/CONVENTION-CHECK.md - docs/GAS-VERIFY.md - docs/TAPEOUT-DRYRUN.md
 - docs/BENCH.md - docs/VECTOR-SPEC-CHECK.md - docs/DEWEB-RESEARCH.md - docs/SUBMISSION.md -
 docs/DEMO.md - docs/USER-STEPS.md - docs/NEW.md - docs/REUSED.md - docs/LIMITS.md
+
+## License
+
+Apache License 2.0 (includes an explicit patent grant). See LICENSE and NOTICE. © 2026 Syketex Technologies.

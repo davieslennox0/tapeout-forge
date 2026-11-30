@@ -74,3 +74,7 @@ chain read. Once a container is open, every estimate is a live `eth_estimateGas`
   afterward in `<manifest-dir>/.deweb-cpu-cache.json`. Off by default.
 - Gas estimates (and the fallback formula) are estimates, not guarantees; `--broadcast` re-checks
   live state before and after every send regardless.
+
+## License
+
+Apache License 2.0 (includes an explicit patent grant). See LICENSE and NOTICE. © 2026 Syketex Technologies.
