@@ -40,14 +40,14 @@ The 23 circuits are not all the same kind of thing. Some are ordinary multi-inpu
 
 | id | processor | nIn/nOut | gates before→after (unverified) | reduction (unverified) | why unproven |
 |---|---|---|---|---|---|
-| #3 | [0x832000…80fc](https://www.oklink.com/xlayer/address/0x832000e803885c572fa4ce0bf488ab9946b880fc) | 30/30 | *2355→2340* | *0.6%* | SAT-DPLL, timed out after 120s - NOT PROVEN |
-| #9 | [0xb99c73…29aa](https://www.oklink.com/xlayer/address/0xb99c7388b6426367e496e902174a631f640729aa) | 24/12 | *5996→5584* | *6.9%* | SAT-DPLL, timed out after 120s - NOT PROVEN |
+| #3 | [0x832000…80fc](https://www.oklink.com/xlayer/address/0x832000e803885c572fa4ce0bf488ab9946b880fc) | 30/30 | *2355→2340* | *0.6%* | cadical, per-output cone miter (Kaggle, 30min/output): 16/30 outputs proven UNSAT, budget exhausted before the rest - still not proven |
+| #9 | [0xb99c73…29aa](https://www.oklink.com/xlayer/address/0xb99c7388b6426367e496e902174a631f640729aa) | 24/12 | *5996→5584* | *6.9%* | cadical, per-output cone miter (Kaggle, 30min/output): 0/12 outputs proven UNSAT, budget exhausted before the rest - still not proven |
 
 ## Group B — probe circuits (not representative)
 
 These are the source site's own physics-measurement constructions (or, for #66, a shape strongly resembling one) - not hand-written functions. Included for completeness and transparency, but **excluded from the headline** because optimizing a NAND chain or deduplicating 10,000 identical redundant gates is not a meaningful demonstration of Forgeout's optimizer.
 
-8 of 9 verified  circuits improved - 6 distinct designs: 500→1 gates, 98.1% gas/step (#6464); 709→1 gates, 98.7% gas/step (#3079); 1303→1 gates, 99.3% gas/step (#4859); 4983→1 gates, 99.8% gas/step (#731); 6821→1 gates, 99.9% gas/step (#782); 10000→1 gates, 99.9% gas/step (deployed 3x: #288, #314, #1387). 1 already optimal. 0 unproven (listed separately below, not counted here). Best reduction: 100.0%. Verified gas saved: 101,058,573 gas/step (44,308 gates saved total).
+8 of 9 verified circuits improved - 6 distinct designs: 500→1 gates, 98.1% gas/step (#6464); 709→1 gates, 98.7% gas/step (#3079); 1303→1 gates, 99.3% gas/step (#4859); 4983→1 gates, 99.8% gas/step (#731); 6821→1 gates, 99.9% gas/step (#782); 10000→1 gates, 99.9% gas/step (deployed 3x: #288, #314, #1387). 1 already optimal. 0 unproven (listed separately below, not counted here). Best reduction: 100.0%. Verified gas saved: 101,058,573 gas/step (44,308 gates saved total).
 
 | id | processor | nIn/nOut | gates before→after | reduction | depth before→after | chunks before→after | equivalent | method | runtime |
 |---|---|---|---|---|---|---|---|---|---|
@@ -92,7 +92,7 @@ These are the source site's own physics-measurement constructions (or, for #66, 
 ## Notes / honesty checks
 
 - **Already optimal (0% gate reduction), not oversold as a "win"**: #49, #6082, #977, #451, #2109, #1, #1, #3, #66.
-- **Equivalence not proven within this run's limits**: #3 (SAT-DPLL, timed out after 120s - NOT PROVEN); #9 (SAT-DPLL, timed out after 120s - NOT PROVEN). Their gate counts above are real, but not independently confirmed to compute the same function - treat as unverified, not as a beat.
+- **Equivalence not proven within this run's limits**: #3 (cadical, per-output cone miter (Kaggle, 30min/output): 16/30 outputs proven UNSAT, budget exhausted before the rest - still not proven); #9 (cadical, per-output cone miter (Kaggle, 30min/output): 0/12 outputs proven UNSAT, budget exhausted before the rest - still not proven). Their gate counts above are real, but not independently confirmed to compute the same function - treat as unverified, not as a beat.
 - **Chunk count dropped (fewer 24,000-byte storage chunks needed)**: #731 (2→1), #782 (2→1), #288 (3→1), #314 (3→1), #1387 (3→1). The source page's own physics notes show chunk-splicing cost scaling roughly with the 4th power of chunk count, so these are disproportionately valuable reductions, not just linear gate savings. (All of these happen to be Group B circuits.)
 - **Wide-input circuits (nIn>20), optimizer not fully applicable**: #66 (nIn=88), #1 (nIn=36), #3 (nIn=30), #3 (nIn=320), #9 (nIn=24). Only structural dedup ran; full re-synthesis needs an exhaustive truth table, infeasible at this width.
 - Netlists saved under `netlists/` include the exact read block and RPC used, so every number above is reproducible.
