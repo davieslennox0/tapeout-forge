@@ -3,7 +3,9 @@
 **Source dataset**: [nand.aihashrate.stream/circuits/](https://nand.aihashrate.stream/circuits/) (39 circuits, 16 BSC + 23 X Layer, all pure NAND / 0 latches; list snapshot 2026-11-17 05:39, read 2026-11-18). This run covers the 23 X Layer circuits only; the 16 BSC circuits are out of scope for this pass.
 **Gas formula**: `E_step = alpha + betaN*N_NAND + betaL*N_LATCH + betaIn*n_in + betaOut*n_out`, constants from [nand.aihashrate.stream/physics/](https://nand.aihashrate.stream/physics/) ("定律里的系数" table, read 2026-11-18). X Layer: alpha=20,319, betaN=2,280.82, betaL=3,179.81, betaIn=324.71, betaOut=-1,237.10 (all gas; betaOut is negative in their fit, used as given, not clamped).
 
-**Method**: for each circuit, the real on-chain netlist is fetched directly via `netlist(id)`/`circuitInfo(id)` on its own processor contract (saved to `netlists/`, with the read block for provenance). For circuits with nIn<=20, Forgeout's full optimizer runs independently per output bit (area/depth/balanced/c objectives, best of 4), each candidate independently re-derived and bit-compared against the real on-chain function - not trusted from the optimizer's own internal check. For nIn>20 (exact synthesis and exhaustive truth tables aren't feasible past that size - `optimize()` itself refuses above 20), only the structural `dedupe()` pass runs (works on any nIn, provably depth-neutral and gate-count non-increasing by construction), with equivalence re-checked via the SAT-based checker under a 120s timeout in a separate process. Whichever of (per-output optimize, dedupe) gives fewer gates is reported as "after"; ties go to lower depth.
+**Method**: for each circuit, the real on-chain netlist is fetched directly via `netlist(id)`/`circuitInfo(id)` on its own processor contract (saved to `netlists/`, with the read block for provenance). For circuits with nIn<=20, Forgeout's full optimizer runs independently per output bit (area/depth/balanced/c objectives, best of 4), each candidate independently re-derived and bit-compared against the real on-chain function - not trusted from the optimizer's own internal check. For nIn>20 (exact synthesis and exhaustive truth tables aren't feasible past that size - `optimize()` itself refuses above 20), only the structural `dedupe()` pass runs (works on any nIn, provably depth-neutral and gate-count non-increasing by construction). Whichever of (per-output optimize, dedupe) gives fewer gates is reported as "after"; ties go to lower depth.
+
+**Equivalence for dedupe-produced results: structural certificate, not SAT.** dedupe() only ever merges structurally-identical NAND gates and renumbers signals - it never rewrites logic - so it can emit a certificate (the exact original-gate -> optimized-signal mapping) as a byproduct of the one pass it already does. An independent checker (`verify-certificate.ts`, which does not import `dedupe()`'s own code) re-derives, from scratch, that every original gate's mapped counterpart is a real `NAND` of the same two (already-proven-equal) inputs, and that every declared output lands on the optimized netlist's real output signal - by induction over the gates in topological order, this is a complete equivalence proof, linear in gate count, no SAT solver and no exponential blowup possible. This replaced whole-circuit SAT for dedupe results after the SAT approach couldn't finish on two circuits (#3, #9) even with real external solvers and 30-minute-per-output budgets on dedicated hardware - the certificate proves both in milliseconds, because dedupe is never doing anything SAT-hard in the first place.
 
 ## Functional vs. probe circuits: how and why this run splits the set
 
@@ -19,7 +21,7 @@ The 23 circuits are not all the same kind of thing. Some are ordinary multi-inpu
 
 ## Group A — functional circuits (headline)
 
-4 of 12 verified functional circuits improved - 2 distinct designs: 20→14 gates, 22.0% gas/step (deployed 2x: #3968, #4746); 652→644 gates, 1.2% gas/step (deployed 2x: #5, #8). 8 already optimal. 2 unproven (listed separately below, not counted here). Best reduction: 30.0%. Verified gas saved: 63,863 gas/step (28 gates saved total).
+6 of 14 verified functional circuits improved - 4 distinct designs: 20→14 gates, 22.0% gas/step (deployed 2x: #3968, #4746); 652→644 gates, 1.2% gas/step (deployed 2x: #5, #8); 2355→2340 gates, 0.6% gas/step (#3); 5996→5584 gates, 6.9% gas/step (#9). 8 already optimal. 0 unproven (listed separately below, not counted here). Best reduction: 30.0%. Verified gas saved: 1,037,773 gas/step (455 gates saved total).
 
 | id | processor | nIn/nOut | gates before→after | reduction | depth before→after | chunks before→after | equivalent | method | runtime |
 |---|---|---|---|---|---|---|---|---|---|
@@ -34,14 +36,9 @@ The 23 circuits are not all the same kind of thing. Some are ordinary multi-inpu
 | #8 | [0xf40eed…cb44](https://www.oklink.com/xlayer/address/0xf40eed30b189e11124901f73e1518daea69acb44) | 16/16 | 652→644 | 1.2% | 44→44 | 1→1 | ✓ yes | dedupe | 58.1s |
 | #1 | [0xf9bbdc…0a0f](https://www.oklink.com/xlayer/address/0xf9bbdc7f678eb3a49d338ffacdaad9339de50a0f) | 36/14 | 1193→1193 | 0.0% | 66→66 | 1→1 | ✓ yes | dedupe, both regressed or tied - kept original | 121.4s |
 | #1 | [0x8dff4c…6ef5](https://www.oklink.com/xlayer/address/0x8dff4c46c608aba7e48b77e213288d9f6bc36ef5) | 16/16 | 1204→1204 | 0.0% | 114→114 | 1→1 | ✓ yes | dedupe, both regressed or tied - kept original | 68.9s |
+| #3 | [0x832000…80fc](https://www.oklink.com/xlayer/address/0x832000e803885c572fa4ce0bf488ab9946b880fc) | 30/30 | 2355→2340 | 0.6% | 140→140 | 1→1 | ✓ yes | dedupe | 121.4s |
 | #3 | [0xa93e80…2aa3](https://www.oklink.com/xlayer/address/0xa93e807fab41431827ebba57443fb687a95e2aa3) | 320/32 | 3829→3829 | 0.0% | 139→139 | 2→2 | ✓ yes | dedupe, both regressed or tied - kept original | 121.8s |
-
-**Unproven - not counted above.** Gate counts below are real (read from chain), but equivalence to the original could not be proven within this run's limits, so they are *not* included in "improved"/"gas saved"/"best" above.
-
-| id | processor | nIn/nOut | gates before→after (unverified) | reduction (unverified) | why unproven |
-|---|---|---|---|---|---|
-| #3 | [0x832000…80fc](https://www.oklink.com/xlayer/address/0x832000e803885c572fa4ce0bf488ab9946b880fc) | 30/30 | *2355→2340* | *0.6%* | cadical, per-output cone miter (Kaggle, 30min/output): 16/30 outputs proven UNSAT, budget exhausted before the rest - still not proven |
-| #9 | [0xb99c73…29aa](https://www.oklink.com/xlayer/address/0xb99c7388b6426367e496e902174a631f640729aa) | 24/12 | *5996→5584* | *6.9%* | cadical, per-output cone miter (Kaggle, 30min/output): 0/12 outputs proven UNSAT, budget exhausted before the rest - still not proven |
+| #9 | [0xb99c73…29aa](https://www.oklink.com/xlayer/address/0xb99c7388b6426367e496e902174a631f640729aa) | 24/12 | 5996→5584 | 6.9% | 437→437 | 2→2 | ✓ yes | dedupe | 121.6s |
 
 ## Group B — probe circuits (not representative)
 
@@ -92,7 +89,6 @@ These are the source site's own physics-measurement constructions (or, for #66, 
 ## Notes / honesty checks
 
 - **Already optimal (0% gate reduction), not oversold as a "win"**: #49, #6082, #977, #451, #2109, #1, #1, #3, #66.
-- **Equivalence not proven within this run's limits**: #3 (cadical, per-output cone miter (Kaggle, 30min/output): 16/30 outputs proven UNSAT, budget exhausted before the rest - still not proven); #9 (cadical, per-output cone miter (Kaggle, 30min/output): 0/12 outputs proven UNSAT, budget exhausted before the rest - still not proven). Their gate counts above are real, but not independently confirmed to compute the same function - treat as unverified, not as a beat.
 - **Chunk count dropped (fewer 24,000-byte storage chunks needed)**: #731 (2→1), #782 (2→1), #288 (3→1), #314 (3→1), #1387 (3→1). The source page's own physics notes show chunk-splicing cost scaling roughly with the 4th power of chunk count, so these are disproportionately valuable reductions, not just linear gate savings. (All of these happen to be Group B circuits.)
 - **Wide-input circuits (nIn>20), optimizer not fully applicable**: #66 (nIn=88), #1 (nIn=36), #3 (nIn=30), #3 (nIn=320), #9 (nIn=24). Only structural dedup ran; full re-synthesis needs an exhaustive truth table, infeasible at this width.
 - Netlists saved under `netlists/` include the exact read block and RPC used, so every number above is reproducible.

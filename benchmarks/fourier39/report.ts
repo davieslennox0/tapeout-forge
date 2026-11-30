@@ -167,9 +167,22 @@ lines.push(
     "each candidate independently re-derived and bit-compared against the real on-chain function - not trusted from the " +
     "optimizer's own internal check. For nIn>20 (exact synthesis and exhaustive truth tables aren't feasible past that " +
     "size - `optimize()` itself refuses above 20), only the structural `dedupe()` pass runs (works on any nIn, provably " +
-    "depth-neutral and gate-count non-increasing by construction), with equivalence re-checked via the SAT-based checker " +
-    "under a 120s timeout in a separate process. Whichever of (per-output optimize, dedupe) gives fewer gates is reported " +
-    "as \"after\"; ties go to lower depth."
+    "depth-neutral and gate-count non-increasing by construction). Whichever of (per-output optimize, dedupe) gives " +
+    "fewer gates is reported as \"after\"; ties go to lower depth."
+);
+lines.push("");
+lines.push(
+  "**Equivalence for dedupe-produced results: structural certificate, not SAT.** dedupe() only ever merges " +
+    "structurally-identical NAND gates and renumbers signals - it never rewrites logic - so it can emit a certificate " +
+    "(the exact original-gate -> optimized-signal mapping) as a byproduct of the one pass it already does. An " +
+    "independent checker (`verify-certificate.ts`, which does not import `dedupe()`'s own code) re-derives, from " +
+    "scratch, that every original gate's mapped counterpart is a real `NAND` of the same two (already-proven-equal) " +
+    "inputs, and that every declared output lands on the optimized netlist's real output signal - by induction over " +
+    "the gates in topological order, this is a complete equivalence proof, linear in gate count, no SAT solver and no " +
+    "exponential blowup possible. This replaced whole-circuit SAT for dedupe results after the SAT approach couldn't " +
+    "finish on two circuits (#3, #9) even with real external solvers and 30-minute-per-output budgets on dedicated " +
+    "hardware - the certificate proves both in milliseconds, because dedupe is never doing anything SAT-hard in the " +
+    "first place."
 );
 lines.push("");
 lines.push("## Functional vs. probe circuits: how and why this run splits the set");

@@ -175,7 +175,7 @@ function selfTest() {
       { kind: "NAND", a: 5, b: 5 },
     ],
   };
-  const deduped = dedupe(original);
+  const { netlist: deduped } = dedupe(original);
   console.error("self-test: original gates", original.gates.length, "deduped gates", deduped.gates.length);
   for (let k = 0; k < 2; k++) {
     const coneA = extractCone(original, k);
@@ -219,7 +219,7 @@ async function main() {
     if (!existsSync(netlistPath)) throw new Error(`missing ${netlistPath}`);
     const nd = JSON.parse(readFileSync(netlistPath, "utf8"));
     const original = parseNetlist(Buffer.from(nd.netlistHex.replace(/^0x/, ""), "hex"), nd.nIn, nd.nOut);
-    const after = dedupe(original);
+    const { netlist: after } = dedupe(original);
     console.error(`\n=== circuit #${t.circuitId} (${t.processor}): nIn=${original.nIn} nOut=${original.nOut}, gates ${original.gates.length}->${after.gates.length} ===`);
 
     // Resume support: a prior run may have been killed mid-way (crash, or this run's own budget

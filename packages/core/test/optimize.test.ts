@@ -18,7 +18,7 @@ describe("dedupe", () => {
       ],
     };
     const before = exhaustiveTruthTable(nl).map((r) => r[0]);
-    const d = dedupe(nl);
+    const { netlist: d } = dedupe(nl);
     expect(() => validate(d)).not.toThrow();
     const after = exhaustiveTruthTable(d).map((r) => r[0]);
     expect(after).toEqual(before);
@@ -38,7 +38,7 @@ describe("dedupe", () => {
       ],
     };
     const before = exhaustiveTruthTable(nl);
-    const d = dedupe(nl);
+    const { netlist: d } = dedupe(nl);
     expect(() => validate(d)).not.toThrow();
     const after = exhaustiveTruthTable(d);
     expect(after).toEqual(before); // both outputs, every input row - not just output 0

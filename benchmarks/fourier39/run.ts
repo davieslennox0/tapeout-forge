@@ -13,8 +13,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  circuitDepth, checkEquivalence, dedupe, exhaustiveTruthTable, fromNetlist, optimize,
-  parse as parseNetlist, serialize, type Netlist, type Objective,
+  checkCertificate, circuitDepth, checkEquivalence, dedupe, exhaustiveTruthTable, fromNetlist, optimize,
+  parse as parseNetlist, serialize, type DedupeCertificate, type Netlist, type Objective,
 } from "../../packages/core/src/index.js";
 import { fetchNetlist, getCircuitInfo } from "../../packages/chain/src/index.js";
 
@@ -151,13 +151,30 @@ async function runOne(row: SourceRow): Promise<CircuitResult> {
   const bytesBefore = netlistBytes.length;
   const chunksBefore = Math.max(1, Math.ceil(bytesBefore / CHUNK_MAX));
 
-  const deduped = dedupe(original);
+  const { netlist: deduped, certificate } = dedupe(original);
   let gatesAfter = deduped.gates.length;
   let depthAfter = depthBefore; // dedupe is depth-neutral by construction
   let afterMethod = "dedupe";
   let equivalent: boolean | null = null;
   let equivMethod = "not run";
   let note = "";
+
+  // dedupe() only merges structurally-identical gates and renumbers signals - it never rewrites
+  // logic - so its own certificate (gate-for-gate mapping, checked by an independent module that
+  // doesn't import dedupe()'s code) is a complete, linear-time equivalence proof whenever it
+  // passes. Verify that FIRST, for any nIn; SAT only runs as a fallback if the certificate check
+  // itself ever fails (which would mean dedupe() has a real bug, not just "hard to prove").
+  const certResult = checkCertificate(original, deduped, certificate);
+  const verifyDedupeFallback = (): { equivalent: boolean | null; method: string } => {
+    if (original.nIn <= EXHAUSTIVE_CAP) {
+      const eq = checkEquivalence(original, deduped);
+      return { equivalent: eq.equivalent, method: `${eq.method} (fallback after certificate rejection)` };
+    }
+    const eq = checkEquivWithTimeout(original, deduped, 120_000);
+    const method = eq.method === "timeout" ? "SAT-DPLL, timed out after 120s - NOT PROVEN (fallback after certificate rejection)"
+      : eq.method === "not run" ? eq.method : `${eq.method} (child process, fallback after certificate rejection)`;
+    return { equivalent: eq.equivalent, method };
+  };
 
   if (original.nIn <= EXHAUSTIVE_CAP) {
     const po = perOutputOptimize(original);
@@ -167,16 +184,25 @@ async function runOne(row: SourceRow): Promise<CircuitResult> {
       afterMethod = "per-output optimize (area/depth/balanced/c, best of 4)";
       equivalent = po.verified;
       equivMethod = "exhaustive, per-output, independently re-derived (not trusting optimize()'s own check)";
+    } else if (certResult.valid) {
+      equivalent = true;
+      equivMethod = "structural certificate (independent checker)";
     } else {
-      const eq = checkEquivalence(original, deduped);
-      equivalent = eq.equivalent;
-      equivMethod = `${eq.method} (whole-circuit, dedupe chosen over per-output optimize)`;
+      note = `structural certificate rejected (${certResult.reason}) - this would indicate a real dedupe() bug, falling back to SAT/exhaustive.`;
+      const fb = verifyDedupeFallback();
+      equivalent = fb.equivalent;
+      equivMethod = fb.method;
     }
   } else {
-    note = `nIn=${original.nIn} exceeds optimize()'s exhaustive-truth-table cap (${EXHAUSTIVE_CAP}); only structural dedupe() was attempted, not full re-synthesis.`;
-    const eq = checkEquivWithTimeout(original, deduped, 120_000);
-    equivalent = eq.equivalent;
-    equivMethod = eq.method === "timeout" ? "SAT-DPLL, timed out after 120s - NOT PROVEN" : eq.method === "not run" ? eq.method : `${eq.method} (child process, nIn>${EXHAUSTIVE_CAP})`;
+    if (certResult.valid) {
+      equivalent = true;
+      equivMethod = "structural certificate (independent checker)";
+    } else {
+      note = `nIn=${original.nIn} exceeds optimize()'s exhaustive-truth-table cap (${EXHAUSTIVE_CAP}); only structural dedupe() was attempted. Certificate rejected (${certResult.reason}) - this would indicate a real dedupe() bug, falling back to SAT.`;
+      const fb = verifyDedupeFallback();
+      equivalent = fb.equivalent;
+      equivMethod = fb.method;
+    }
   }
 
   // Never report a regression: dedupe's own trailing-buffer overhead (2 gates/output when the

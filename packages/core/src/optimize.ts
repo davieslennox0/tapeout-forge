@@ -5,6 +5,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Netlist, Gate, NandGate } from "./netlist.js";
 import { NetlistError } from "./netlist.js";
+import type { DedupeCertificate } from "./certificate.js";
 import type { TruthTable } from "./truthtable.js";
 import { exactSynthesize, EXACT_SYNTHESIS_MAX_INPUTS } from "./exact.js";
 import { circuitDepth, structuralHash } from "./aig.js";
@@ -186,8 +187,13 @@ function finalize(ctx: BuildCtx, nIn: number, outSig: number): Netlist {
   return { nIn, nOut: 1, gates: ctx.nl };
 }
 
-/** Strips structurally-redundant NAND gates (same canonical (a,b) pair as an earlier gate) and renumbers signals densely. Depth-neutral, strictly gate-count-reducing. */
-export function dedupe(nl: Netlist): Netlist {
+export interface DedupeResult {
+  netlist: Netlist;
+  certificate: DedupeCertificate;
+}
+
+/** Strips structurally-redundant NAND gates (same canonical (a,b) pair as an earlier gate) and renumbers signals densely. Depth-neutral, strictly gate-count-reducing. Also returns a certificate (certificate.ts) that an independent checker (verify-certificate.ts) can use to prove the result is equivalent in linear time, without SAT. */
+export function dedupe(nl: Netlist): DedupeResult {
   const { canonical } = structuralHash(nl);
   const keep: number[] = []; // original gate indices to keep, in order
   for (let i = 0; i < nl.gates.length; i++) {
@@ -241,7 +247,18 @@ export function dedupe(nl: Netlist): Netlist {
       gates.push({ kind: "NAND", a: n1, b: n1 });
     }
   }
-  return { nIn: nl.nIn, nOut: nl.nOut, gates };
+  const optimized: Netlist = { nIn: nl.nIn, nOut: nl.nOut, gates };
+
+  // Certificate: for every ORIGINAL gate, the signal in `optimized` that is its DIRECT structural
+  // match (always a real one-step NAND(a,b) correspondence - never the output's buffered final
+  // signal, which can sit 2 gates further down the chain when the !alreadyTrailing branch above
+  // ran). verify-certificate.ts's checker independently re-derives that the buffer chain (if any)
+  // really connects this direct match to the real output signal - gateMap itself stays honest
+  // about what it actually is.
+  const gateMap: number[] = [];
+  for (let i = 0; i < nl.gates.length; i++) gateMap.push(remap.get(2 + nl.nIn + i)!);
+
+  return { netlist: optimized, certificate: { nIn: nl.nIn, nOut: nl.nOut, gateMap } };
 }
 
 /**
@@ -326,7 +343,7 @@ export function optimize(
     const permutedTt = permuteBits(tt, nIn, order);
     const outSig = synthesizeWithOrder(ctx, order, permutedTt);
     const built = finalize(ctx, nIn, outSig);
-    const deduped = dedupe(built);
+    const deduped = dedupe(built).netlist;
     const gates = deduped.gates.length;
     const depth = circuitDepth(deduped);
     const c = computeC(gates, depth);
