@@ -1,87 +1,74 @@
-"""The voice-over script, written to be READ ALOUD by an upbeat presenter to three listeners at once:
-a newcomer, an investor and a developer. Short sentences, plain words, no jargon without a picture next to it.
-
-`show` is what appears on screen (revealed word by word as it is spoken);
-`say` is what the voice reads (spelled so the names and numbers are pronounced properly);
-`ev` names the moment in the scene that this line cues (a click, a tick, a bar growing)."""
+"""DRAFT v3 script - physical AI / TapeOut / Forgeout / silicon-path narrative.
+Same schema as the shipped narration.py: `show` on screen, `say` spoken (phonetic spelling for TTS),
+`ev` cues the visual moment. Not yet copied into docs/video/ - staged here for timing measurement
+before the user approves content.
+"""
 
 SCENES = [
-    {"id": "s1", "min": 5.0, "lines": [
-        {"show": "Meet ForgeOut! Smaller on-chain circuits, checked identical.",
-         "say": "Meet Forge Out! Smaller on-chain circuits, checked identical."},
-        {"show": "Whether you build circuits, fund them, or you're simply curious, here's how it works.",
-         "say": "Whether you build circuits, fund them, or you're simply curious, here's how it works."},
+    {"id": "hook", "min": 12.0, "lines": [
+        {"ev": "ai", "show": "AI is moving into robots, cars, devices.",
+         "say": "A.I. is moving into robots, cars, devices."},
+        {"ev": "gate", "show": "Physical AI runs on chips. And every chip starts as a circuit of logic gates.",
+         "say": "Physical A.I. runs on chips. And every chip starts as a circuit of logic gates."},
     ]},
-    {"id": "s2", "min": 8.0, "lines": [
-        {"ev": "gates", "show": "On TapeOut, a circuit is a set of NAND gates, living on X Layer.",
-         "say": "On Tape Out, a circuit is a set of nand gates, living on X Layer."},
-        {"ev": "cost", "show": "Every gate costs money to create, and gas every time it runs. So extra gates are a cost you keep paying!",
-         "say": "Every gate costs money to create, and gas, every time it runs. So extra gates are a cost you keep paying!"},
-        {"ev": "same", "show": "But a smaller circuit only helps if it gives exactly the same answers.",
-         "say": "But a smaller circuit only helps, if it gives exactly the same answers."},
+    {"id": "tapeout", "min": 15.0, "lines": [
+        {"ev": "onchain", "show": "On X Layer, TapeOut puts those gates onchain for real.",
+         "say": "On X Layer, Tape Out puts those gates onchain, for real."},
+        {"ev": "nandlatch", "show": "NAND and LATCH: the building blocks of a chip, stored and evaluated onchain.",
+         "say": "NAND and LATCH: the building blocks of a chip, stored and evaluated onchain."},
+        {"ev": "open", "show": "Open hardware - anyone can own it, verify it, and run it.",
+         "say": "Open hardware. Anyone can own it, verify it, and run it."},
     ]},
-    {"id": "s3", "min": 5.0, "lines": [
-        {"ev": "steps", "show": "ForgeOut handles both, in three steps: optimize, prove, and tape out.",
-         "say": "Forge Out handles both, in three steps: optimize, prove, and tape out."},
+    {"id": "problem", "min": 10.0, "lines": [
+        {"ev": "cost", "show": "But every gate has a cost: gas to run onchain, area and power if it becomes silicon.",
+         "say": "But every gate has a cost. Gas, to run onchain. Area and power, if it becomes silicon."},
     ]},
-    {"id": "s4", "min": 10.0, "lines": [
-        {"ev": "open", "show": "Step one: optimize! Open forgeout.xyz. No install. No account.",
-         "say": "Step one: optimize! Open Forge Out dot ex why zee. No install. No account."},
-        {"ev": "paste", "show": "Paste your circuit, as a truth table, a Boolean expression, or a netlist.",
-         "say": "Paste your circuit, as a truth table, a Boolean expression, or a netlist."},
-        {"ev": "pick", "show": "Choose your goal: fewer gates, or less depth. Then press Optimize.",
-         "say": "Choose your goal: fewer gates, or less depth. Then press Optimize."},
-        {"ev": "result", "show": "Done! Six NAND gates, checked equivalent, with a netlist ready to download. And it all runs in your browser.",
-         "say": "Done! Six nand gates, checked equivalent, with a netlist ready to download. And it all runs in your browser."},
+    {"id": "demo", "min": 43.0, "lines": [
+        {"ev": "open_site", "show": "This is Forgeout, live at forgeout.xyz. Paste a circuit.",
+         "say": "This is Forge Out, live at forge out dot x y z. Paste a circuit."},
+        {"ev": "pick_run", "show": "Pick a goal, fewer gates or less depth, and press Optimize.",
+         "say": "Pick a goal, fewer gates or less depth, and press Optimize."},
+        {"ev": "found", "show": "A smaller version is found - and proven, mathematically, to compute the exact same function.",
+         "say": "A smaller version is found, and proven, mathematically, to compute the exact same function."},
+        {"ev": "recorded", "show": "And it comes with calldata, ready to record on X Layer from your own wallet.",
+         "say": "And it comes with calldata, ready to record on X Layer, from your own wallet."},
     ]},
-    {"id": "s5", "min": 10.0, "lines": [
-        {"ev": "rows", "show": "Step two: prove! ForgeOut compares the new circuit with the original, on every possible input.",
-         "say": "Step two: prove! Forge Out compares the new circuit with the original, on every possible input."},
-        {"ev": "second", "show": "Then a second tool, written separately, with no shared code, checks the published circuits again.",
-         "say": "Then a second tool, written separately, with no shared code, checks the published circuits again."},
-        {"ev": "stats", "show": "22 circuits. 25,856 output bits. Zero mismatches!",
-         "say": "Twenty two circuits. Twenty five thousand, eight hundred and fifty six output bits. Zero mismatches!"},
+    {"id": "proof", "min": 30.0, "lines": [
+        {"ev": "set", "show": "We benchmarked Forgeout on a public set of real on-chain circuits.",
+         "say": "We benchmarked Forge Out, on a public set of real on-chain circuits."},
+        {"ev": "headline", "show": "14 of 14 real X Layer circuits: proven. 6 got smaller - about 1.04 million gas saved per run. Biggest: 5,996 -> 5,584 gates.",
+         "say": "Fourteen of fourteen real X Layer circuits: proven. Six got smaller. About one point oh four million gas saved, per run."},
+        {"ev": "cert", "show": "Two circuits stumped SAT solvers for hours. We proved both in seconds - a structural certificate, checked by an independent verifier.",
+         "say": "Two circuits stumped SAT solvers, for hours. We proved both in seconds: a structural certificate, checked by an independent verifier."},
+        {"ev": "bug", "show": "This benchmark even caught a real bug in our own optimizer - fixed, with a regression test.",
+         "say": "This benchmark even caught a real bug, in our own optimizer. Fixed, with a regression test."},
     ]},
-    {"id": "s6", "min": 10.0, "lines": [
-        {"ev": "replay", "show": "So, does it work? We replayed FabX's public task bank: 46 tasks with a complete spec.",
-         "say": "So, does it work? We replayed Fab X's public task bank: forty six tasks with a complete spec."},
-        {"ev": "bar", "show": "ForgeOut beat the reference on 22, tied 11, and lost 13.",
-         "say": "Forge Out beat the reference on twenty two, tied eleven, and lost thirteen."},
-        {"ev": "gc", "show": "The biggest win is task GC-012. Reference cost: 496,000. Ours: under 29,000. Seventeen times lower!",
-         "say": "The biggest win is task G C twelve. Reference cost: four hundred and ninety six thousand. Ours: under twenty nine thousand. Seventeen times lower!"},
+    {"id": "silicon", "min": 20.0, "lines": [
+        {"ev": "export", "show": "And there's a bridge to silicon: a Sky130 export, producing a real, tapeout-ready layout.",
+         "say": "And there's a bridge to silicon: a Sky one thirty export, producing a real, tape out ready layout."},
+        {"ev": "gds", "show": "Real standard cells. A real GDS. Checked by Tiny Tapeout's own verification.",
+         "say": "Real standard cells. A real G D S. Checked by Tiny Tape Out's own verification."},
+        {"ev": "exists", "show": "We have not fabricated a chip. But the path to silicon now exists.",
+         "say": "We have not fabricated a chip. But the path to silicon, now exists."},
     ]},
-    {"id": "s7", "min": 9.0, "lines": [
-        {"ev": "gallery", "show": "Step three: tape out! Every checked circuit comes with its netlist, and ready-made calldata.",
-         "say": "Step three: tape out! Every checked circuit comes with its netlist, and ready-made call data."},
-        {"ev": "wallet", "show": "Copy it, and send it from your own wallet. ForgeOut never holds your keys.",
-         "say": "Copy it, and send it from your own wallet. Forge Out never holds your keys."},
-        {"ev": "registry", "show": "Five showcase circuits are already live on X Layer, listed in ForgeRegistry.",
-         "say": "Five showcase circuits are already live on X Layer, listed in Forge Registry."},
+    {"id": "ecosystem", "min": 25.0, "lines": [
+        {"ev": "deweb", "show": "Forgeout's own frontend is served fully onchain, through TapeOut DeWEB.",
+         "say": "Forge Out's own frontend is served fully onchain, through Tape Out DeWeb."},
+        {"ev": "gap", "show": "There was no scriptable way to publish to DeWEB - so we built one, and open-sourced it.",
+         "say": "There was no scriptable way to publish to DeWeb. So we built one, and open sourced it."},
+        {"ev": "anyone", "show": "Any builder can now publish any site, to any circuit's container.",
+         "say": "Any builder can now publish any site, to any circuit's container."},
+        {"ev": "license", "show": "The whole project: Apache 2.0.",
+         "say": "The whole project: Apache two point oh."},
     ]},
-    {"id": "s8", "min": 9.0, "lines": [
-        {"ev": "c1", "show": "Developers, there's a command line tool too. forge optimize shrinks a circuit.",
-         "say": "Developers, there's a command line tool too. Forge optimize, shrinks a circuit."},
-        {"ev": "c2", "show": "forge verify-onchain checks a live circuit against X Layer.",
-         "say": "Forge verify on chain, checks a live circuit against X Layer."},
-        {"ev": "c3", "show": "And forge calldata builds the transaction as a dry run. It never sends anything.",
-         "say": "And forge call data, builds the transaction as a dry run. It never sends anything."},
-    ]},
-    {"id": "sc", "min": 9.0, "lines": [
-        {"ev": "exp", "show": "There's even a path towards real silicon. ForgeOut exports a checked circuit as a Tiny Tapeout project.",
-         "say": "There's even a path towards real silicon. Forge Out exports a checked circuit, as a Tiny Tape Out project."},
-        {"ev": "ci", "show": "We ran one through Tiny Tapeout's own checks. 15 out of 15 passed, producing a 34-cell layout.",
-         "say": "We ran one through Tiny Tape Out's own checks. Fifteen out of fifteen passed, producing a thirty four cell layout."},
-        {"ev": "lim", "show": "To be clear: it's a tapeout-ready export. We have not ordered fabrication, and we do not claim a physical chip exists.",
-         "say": "To be clear: it's a tape out ready export. We have not ordered fabrication, and we do not claim a physical chip exists."},
-    ]},
-    {"id": "s9", "min": 9.0, "lines": [
-        {"ev": "bullets", "show": "And we're upfront about the limits. Smallest-possible is proven only up to three inputs. The reference still wins 13 tasks. And we never predict rewards.",
-         "say": "And we're upfront about the limits. Smallest possible, is proven only up to three inputs. The reference still wins thirteen tasks. And we never predict rewards."},
-        {"ev": "url", "show": "That's ForgeOut! Cheaper circuits, checked identical. Try it now, at forgeout.xyz.",
-         "say": "That's Forge Out! Cheaper circuits, checked identical. Try it now, at Forge Out dot ex why zee."},
+    {"id": "close", "min": 15.0, "lines": [
+        {"ev": "links", "show": "forgeout.xyz - github.com/davieslennox0/tapeout-forge",
+         "say": "Find us at forge out dot x y z."},
+        {"ev": "tag", "show": "Every chip starts as a circuit. Ours just start onchain.",
+         "say": "Every chip starts as a circuit. Ours just start onchain."},
     ]},
 ]
 
-LEAD = 0.6      # silence at the start of each scene (the transition)
-GAP = 0.32      # pause between lines inside a scene
-TAIL = 0.8      # pause after the last line of a scene
+LEAD = 0.6
+GAP = 0.32
+TAIL = 0.8
