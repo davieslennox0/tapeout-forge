@@ -1,0 +1,166 @@
+{
+ "total": 126.421,
+ "lines": [
+  {
+   "ev": "hook1",
+   "a": 0.3,
+   "b": 5.059,
+   "dur": 4.759,
+   "show": "Physical AI is moving into robots, cars, and everyday devices."
+  },
+  {
+   "ev": "hook2",
+   "a": 5.459,
+   "b": 9.983,
+   "dur": 4.524,
+   "show": "It all runs on chips - and every chip starts as a circuit of logic gates."
+  },
+  {
+   "ev": "site_intro",
+   "a": 10.383,
+   "b": 13.968,
+   "dur": 3.585,
+   "show": "This is Forgeout, live at forgeout.xyz."
+  },
+  {
+   "ev": "site_what",
+   "a": 14.368,
+   "b": 20.748,
+   "dur": 6.38,
+   "show": "It takes a circuit, makes it smaller, proves it computes exactly the same thing, and records it on X Layer."
+  },
+  {
+   "ev": "how3",
+   "a": 21.148,
+   "b": 25.053,
+   "dur": 3.905,
+   "show": "Three steps: optimize it, prove it, and record it on X Layer."
+  },
+  {
+   "ev": "opt_pick",
+   "a": 25.453,
+   "b": 28.911,
+   "dur": 3.457,
+   "show": "Try it with the simplest circuit there is: majority of three."
+  },
+  {
+   "ev": "opt_run",
+   "a": 29.311,
+   "b": 35.435,
+   "dur": 6.124,
+   "show": "Pick what you're optimizing for, press Optimize, and an optimized circuit comes back in under a second."
+  },
+  {
+   "ev": "opt_verify",
+   "a": 35.835,
+   "b": 40.103,
+   "dur": 4.268,
+   "show": "Checked exhaustively, against every input, before it's called equivalent."
+  },
+  {
+   "ev": "sil_lede",
+   "a": 40.503,
+   "b": 45.603,
+   "dur": 5.1,
+   "show": "This exact circuit has gone further than most - a real export, toward real silicon."
+  },
+  {
+   "ev": "sil_precheck",
+   "a": 46.003,
+   "b": 52.937,
+   "dur": 6.935,
+   "show": "Real standard cells, a real GDS layout: 15 of 15 Tiny Tapeout precheck checks, passed."
+  },
+  {
+   "ev": "sil_cilink",
+   "a": 53.337,
+   "b": 56.539,
+   "dur": 3.201,
+   "show": "That's a linked, public CI run - not just a claim."
+  },
+  {
+   "ev": "sil_honest",
+   "a": 56.939,
+   "b": 61.1,
+   "dur": 4.161,
+   "show": "We haven't fabricated a chip. But the path to silicon now exists."
+  },
+  {
+   "ev": "bench_scale",
+   "a": 61.5,
+   "b": 64.061,
+   "dur": 2.561,
+   "show": "Zoom out, and the numbers hold up at scale."
+  },
+  {
+   "ev": "bench_headline",
+   "a": 64.461,
+   "b": 70.287,
+   "dur": 5.825,
+   "show": "Real circuits, pulled straight off X Layer: 14 for 14, proven. 6 got smaller."
+  },
+  {
+   "ev": "bench_nine",
+   "a": 70.687,
+   "b": 77.835,
+   "dur": 7.148,
+   "show": "The biggest win: circuit #9, 5,996 gates, down to 5,584."
+  },
+  {
+   "ev": "bench_cert",
+   "a": 78.235,
+   "b": 86.449,
+   "dur": 8.215,
+   "show": "Two circuits were too big for SAT solvers to check in hours. Forgeout proved both in seconds, with a structural certificate."
+  },
+  {
+   "ev": "term_fetch",
+   "a": 86.849,
+   "b": 93.699,
+   "dur": 6.849,
+   "show": "Here's one of those circuits, live: circuit #3968, fetched straight from its real contract on X Layer."
+  },
+  {
+   "ev": "term_result",
+   "a": 94.099,
+   "b": 98.708,
+   "dur": 4.609,
+   "show": "20 gates in, 14 gates out - 30 percent smaller, proven equivalent."
+  },
+  {
+   "ev": "term_calldata",
+   "a": 99.108,
+   "b": 106.299,
+   "dur": 7.191,
+   "show": "Forgeout hands back ready-made calldata too, so a circuit like this can be recorded onchain, straight from your own wallet."
+  },
+  {
+   "ev": "deweb",
+   "a": 106.699,
+   "b": 111.543,
+   "dur": 4.844,
+   "show": "Forgeout's own frontend is served fully onchain too, through TapeOut DeWEB."
+  },
+  {
+   "ev": "github",
+   "a": 111.943,
+   "b": 119.069,
+   "dur": 7.127,
+   "show": "There was no scriptable way to publish there, so we built one - and open-sourced the whole project, Apache 2.0."
+  },
+  {
+   "ev": "close1",
+   "a": 119.469,
+   "b": 121.964,
+   "dur": 2.495,
+   "show": "Try it at forgeout.xyz."
+  },
+  {
+   "ev": "close2",
+   "a": 122.364,
+   "b": 125.821,
+   "dur": 3.457,
+   "show": "Every chip starts as a circuit. Ours just start onchain."
+  }
+ ]
+}

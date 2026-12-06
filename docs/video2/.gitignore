@@ -1,0 +1,11 @@
+footage/
+footage2/
+models/
+narration.wav
+captions.ass
+*.cast
+*.gif
+*.png
+*.jpg
+*.mp4
+__pycache__/

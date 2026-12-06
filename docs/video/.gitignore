@@ -1,6 +1,8 @@
 assets/
 audio/
 frames/
+models/
+footage/
 narration.wav
 *.mp4
 __pycache__/

@@ -5,10 +5,12 @@
 A compiler/optimizer/equivalence-checker for [TapeOut](https://tapeout.net) circuits on X Layer.
 Built for the X Layer TapeOut Accelerate hackathon (Oct 16 - Dec 7 2026).
 
+**[Watch the 2-minute demo](https://github.com/davieslennox0/tapeout-forge/releases/download/demo-video-v4/forgeout-demo-v4.mp4)** - real site, a real optimizer run, real onchain calldata; how it was made: [`docs/video2/`](docs/video2/).
+
 ## What it does
 
-Given a boolean spec, an existing TapeOut netlist, or a FabX task reference, Forge returns the
-a smaller or shallower NAND/LATCH circuit that is checked equivalent to the input (exhaustively up to 20 inputs; the
+Given a boolean spec, an existing TapeOut netlist, or a FabX task reference, Forge returns a
+smaller or shallower NAND/LATCH circuit that is checked equivalent to the input (exhaustively up to 20 inputs; the
 result is provably minimal only up to 3 inputs and heuristic above that), with an independently re-checked
 equivalence result, and can register the result on-chain (ForgeRegistry) or build a (dry-run)
 tape-out submission. It is infrastructure for other TapeOut builders, not a consumer app.
@@ -109,7 +111,9 @@ rewarded (currently unknown). Needs at least one real builder conversation befor
 
 ## Demo video
 
-[forgeout-demo.mp4](https://github.com/davieslennox0/tapeout-forge/releases/download/demo-video/forgeout-demo.mp4) (2:43): why gates cost money, the three steps (optimize, prove, tape out), the FabX result, the CLI, the silicon path and the limits. Real site screenshots and terminal output; narration is synthetic. How it was made: [`docs/video/`](docs/video/).
+[forgeout-demo-v4.mp4](https://github.com/davieslennox0/tapeout-forge/releases/download/demo-video-v4/forgeout-demo-v4.mp4) (2:07): why gates cost money, the three steps (optimize, prove, record it on X Layer), real benchmark numbers (circuit #9, circuit #3968), a real terminal run, and the silicon path. One continuous voice track; one continuous real screen/terminal recording per segment, retimed to the voice, not scripted animation. Narration is synthetic (Kokoro). How it was made, and the one disclosed deviation from the shot list: [`docs/video2/`](docs/video2/).
+
+Earlier cuts, superseded by v4: [demo-video-v3](https://github.com/davieslennox0/tapeout-forge/releases/tag/demo-video-v3) (real footage, fixed scene timing) and [demo-video](https://github.com/davieslennox0/tapeout-forge/releases/tag/demo-video) (the original, animated/drawn scenes) - see [`docs/video/`](docs/video/) for how that one was made.
 
 ## Try it
 

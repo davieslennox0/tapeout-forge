@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>title card</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0D0F11;--border:#262B31;--text:#E8EAEC;--muted:#B7BEC4;--dim:#8D969E;--accent:#E0904F;
+--mono:'IBM Plex Mono',monospace;--display:'Bricolage Grotesque',system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
+body{font-family:var(--mono);color:var(--text)}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
+.sheet{position:absolute;inset:22px;border:1px solid var(--border);pointer-events:none}
+.sheet:before,.sheet:after{content:'';position:absolute;width:26px;height:26px;border:3px solid var(--accent)}
+.sheet:before{left:-3px;top:-3px;border-right:0;border-bottom:0}.sheet:after{right:-3px;bottom:-3px;border-left:0;border-top:0}
+#traces{position:absolute;inset:0;opacity:.45}
+.display{font-family:var(--display);font-weight:700;letter-spacing:-.02em;line-height:1.03}
+.kicker{font-family:var(--mono);font-size:19px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+#wrap{position:absolute;inset:0;display:flex;align-items:center;transition:none}
+.scene{position:absolute;left:144px;top:0;width:1600px;height:1080px;display:flex;flex-direction:column;justify-content:center;opacity:0}
+.scene h1{font-size:118px}
+.scene .accent{color:var(--accent)}
+.scene p{margin-top:40px;font-size:34px;color:var(--muted);max-width:1180px;line-height:1.4}
+#brand{position:absolute;left:144px;top:68px;display:flex;align-items:center;gap:16px;font-family:var(--display);font-weight:700;font-size:30px;opacity:.9}
+#urlblock{display:flex;flex-direction:column;gap:14px;margin-top:30px}
+#urlblock span.big{font-family:var(--display);font-weight:700;font-size:96px}
+#urlblock span.sm{font-family:var(--mono);font-size:26px;color:var(--dim)}
+</style></head>
+<body><div id="stage">
+<svg id="traces" viewBox="0 0 1920 1080" fill="none" stroke="#1C2126" stroke-width="2">
+  <path stroke="#2A3137" d="M1320 20v84h180v90M1560 20v54h220v165M1900 375h-90v135h-60M20 840h105v90h135M20 960h60v99M450 1059v-60h165v-45M1900 780h-135v105h-105v174"/>
+  <g fill="#1C2126" stroke="none"><circle cx="1500" cy="195" r="6"/><circle cx="1785" cy="240" r="6"/><circle cx="1749" cy="510" r="6"/><circle cx="261" cy="930" r="6"/><circle cx="615" cy="954" r="6"/></g>
+</svg>
+<div class="sheet"></div>
+<div id="brand"><svg width="40" height="40" viewBox="0 0 28 28"><rect x="1" y="1" width="26" height="26" rx="6" fill="#E0904F"/><path d="M8 9h7a5 5 0 0 1 0 10H8z" fill="none" stroke="#0D0F11" stroke-width="2.2" stroke-linejoin="round"/><circle cx="21.5" cy="14" r="1.6" fill="#0D0F11"/></svg>Forgeout</div>
+
+<div class="scene" id="hook">
+  <p class="kicker">Physical AI &middot; what it runs on</p>
+  <h1 class="display" style="margin-top:28px">Every chip starts<br><span class="accent">as a circuit.</span></h1>
+</div>
+
+<div class="scene" id="close">
+  <p class="kicker">Try it now</p>
+  <div id="urlblock">
+    <span class="big">forgeout.xyz</span>
+    <span class="sm">github.com/davieslennox0/tapeout-forge</span>
+  </div>
+  <h1 class="display" style="font-size:58px;margin-top:64px">Every chip starts as a circuit.<br><span class="accent">Ours just start onchain.</span></h1>
+</div>
+
+</div>
+<script>
+const qs = new URLSearchParams(location.search);
+const WHICH = qs.get('which') || 'hook';
+const TOTAL = parseFloat(qs.get('total') || '8');
+document.querySelectorAll('.scene').forEach(s => s.style.display = (s.id === WHICH) ? 'flex' : 'none');
+const el = document.getElementById(WHICH);
+const FADE = 0.5;
+window.setT = function(t) {
+  let op = 1;
+  if (t < FADE) op = t / FADE;
+  else if (t > TOTAL - FADE) op = Math.max(0, (TOTAL - t) / FADE);
+  el.style.opacity = op;
+};
+window.ready = true;
+</script>
+</body></html>
