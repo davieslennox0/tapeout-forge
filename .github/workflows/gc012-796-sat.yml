@@ -6,7 +6,8 @@ on:
   push:
     branches: [sat-exact-796]
     paths:
-      - research/gc012-796/**
+      - research/gc012-796/sat_depth_bounded.py
+      - research/gc012-796/aggregate.py
       - .github/workflows/gc012-796-sat.yml
   workflow_dispatch: {}
 

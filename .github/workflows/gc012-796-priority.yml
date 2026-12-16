@@ -3,7 +3,9 @@ on:
   push:
     branches: [sat-exact-796]
     paths:
-      - research/gc012-796/**
+      - research/gc012-796/sat_depth_bounded.py
+      - research/gc012-796/adhoc_table.py
+      - research/gc012-796/verify-results.ts
       - .github/workflows/gc012-796-priority.yml
   workflow_dispatch: {}
 
