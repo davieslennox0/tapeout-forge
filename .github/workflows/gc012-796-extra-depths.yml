@@ -1,0 +1,90 @@
+name: GC-012 #796 extra depths (D6/D7/D8 at their beat-796 ceiling)
+on:
+  push:
+    branches: [sat-exact-796]
+    paths:
+      - .github/workflows/gc012-796-extra-depths.yml
+  workflow_dispatch: {}
+
+jobs:
+  # Under C=(N+8)x(D+2)^3 < 10976: D=6 needs N<=13, D=7 needs N<=7, D=8 needs N<=2. D>=9 needs
+  # N<=0, impossible for GC-012's non-trivial outputs - so this is the last depth range left to
+  # check. Each cell tests ONLY the per-depth ceiling N: by the encoder's "depth<=D, at-most-N"
+  # semantics (any SAT witness pads up, so UNSAT is downward-closed in N), UNSAT at the ceiling
+  # closes that whole depth for the "beat #796" question on its own - no need to probe below it.
+  check-d6-n13:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - run: python3 research/gc012-796/sat_depth_bounded.py --single-check --d 6 --n 13 --budget-seconds 2700 --out result-D6-N13.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-D6-N13
+          path: result-D6-N13.json
+          if-no-files-found: warn
+
+  check-d7-n7:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - run: python3 research/gc012-796/sat_depth_bounded.py --single-check --d 7 --n 7 --budget-seconds 2700 --out result-D7-N7.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-D7-N7
+          path: result-D7-N7.json
+          if-no-files-found: warn
+
+  check-d8-n2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - run: python3 research/gc012-796/sat_depth_bounded.py --single-check --d 8 --n 2 --budget-seconds 2700 --out result-D8-N2.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-D8-N2
+          path: result-D8-N2.json
+          if-no-files-found: warn
+
+  report-extra-depths:
+    needs: [check-d6-n13, check-d7-n7, check-d8-n2]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: result-D*
+          path: extra-results
+          merge-multiple: true
+      - run: python3 research/gc012-796/adhoc_table.py extra-results
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: npx tsx research/gc012-796/verify-results.ts extra-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gc012-796-extra-depths-results
+          path: extra-results/
