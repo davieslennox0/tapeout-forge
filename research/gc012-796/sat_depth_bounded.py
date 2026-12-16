@@ -408,10 +408,12 @@ def single_check(D, N, budget_s, out_path):
                 netlist_hex, _ = export_netlist_hex(r["gates"], r["out_map"])
                 A = r["reachable_gate_count"] + 2 * N_OUT
                 d = r["true_depth"] + 2
+                A_raw, d_raw = r["reachable_gate_count"], max(r["true_depth"], 1)
                 result.update(
                     status="sat", elapsed_s=round(elapsed, 1), clauses=nclauses, vars=nvars,
                     reachable_gates=r["reachable_gate_count"], true_depth=r["true_depth"],
                     A_with_buffers=A, d_with_buffers=d, C_with_buffers=A * d ** 3,
+                    A_raw=A_raw, d_raw=d_raw, C_raw=A_raw * d_raw ** 3,
                     netlistHex=netlist_hex, nIn=N_IN, nOut=N_OUT,
                 )
     except SoftTimeout:

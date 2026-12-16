@@ -8,63 +8,197 @@ on:
     paths:
       - research/gc012-796/**
       - .github/workflows/gc012-796-sat.yml
-  workflow_dispatch:
-    inputs:
-      d-list:
-        description: "Depth values to sweep (comma-separated)"
-        default: "3,4,5,6"
+  workflow_dispatch: {}
+
 jobs:
-  # One job per (D,N) cell, not one long job sweeping all of them - no single job can approach
-  # the 6h runner limit (each gets its own 50m cap, well under it), a slow/stuck cell can't block
-  # or lose any other cell's result, and a result (sat/unsat/timeout) is uploaded as its own
-  # artifact the moment that one cell finishes.
-  check-cell:
+  # D=3 first (widest margin to beat #796's buffered C=10976: any N<=79 wins), D=2 right after
+  # "for completeness", then D=4, then D=5 last (narrowest margin, N<=23) - staged via `needs` so
+  # they genuinely run in this priority order, not just interleaved in one big matrix. Each stage
+  # is itself a matrix over N (one job per cell, fail-fast: false, 50m own timeout - no single
+  # cell can approach the 6h runner limit or cost any other cell its result), followed by a small
+  # report job (if: always()) that aggregates just that depth and writes it to the run's summary
+  # immediately, so D=3's answer is visible without waiting on D=5.
+  check-d3:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        d: [3, 4, 5, 6]
         n: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
             27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48,
-            49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64]
+            49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70,
+            71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install python-sat
-      # 2700s (45m) soft budget, under the job's 50m hard cap - the script's own SIGALRM-based
-      # timeout always wins that race, so it writes a clean status:"timeout" result itself
-      # instead of being killed mid-solve with nothing written.
-      - run: >
-          python3 research/gc012-796/sat_depth_bounded.py --single-check
-          --d ${{ matrix.d }} --n ${{ matrix.n }} --budget-seconds 2700
-          --out result-D${{ matrix.d }}-N${{ matrix.n }}.json
+      - name: run single check
+        run: python3 research/gc012-796/sat_depth_bounded.py --single-check --d 3 --n ${{ matrix.n }} --budget-seconds 2700 --out "result-D3-N${{ matrix.n }}.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: result-D${{ matrix.d }}-N${{ matrix.n }}
-          path: result-D${{ matrix.d }}-N${{ matrix.n }}.json
+          name: result-D3-N${{ matrix.n }}
+          path: result-D3-N${{ matrix.n }}.json
           if-no-files-found: warn
 
-  aggregate:
-    needs: check-cell
+  report-d3:
+    needs: check-d3
     if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: result-D*-N*
-          path: all-results
+          pattern: result-D3-N*
+          path: d3-results
           merge-multiple: true
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python3 research/gc012-796/aggregate.py all-results --n-range 4:65 --d-list "3,4,5,6"
+      - run: python3 research/gc012-796/aggregate.py d3-results --n-range 4:86 --d-list 3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gc012-796-aggregated
-          path: all-results/aggregated.json
+          name: gc012-796-d3-aggregated
+          path: d3-results/aggregated.json
+
+  check-d2:
+    needs: report-d3
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [4, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 163, 166, 170]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - name: run single check
+        run: python3 research/gc012-796/sat_depth_bounded.py --single-check --d 2 --n ${{ matrix.n }} --budget-seconds 2700 --out "result-D2-N${{ matrix.n }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-D2-N${{ matrix.n }}
+          path: result-D2-N${{ matrix.n }}.json
+          if-no-files-found: warn
+
+  report-d2:
+    needs: check-d2
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: result-D2-N*
+          path: d2-results
+          merge-multiple: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # D=2 is a coarse probe ("for completeness"), not a dense sweep - min_n from aggregate.py
+      # here is only "smallest N we happened to test that's SAT", not a floor-proven minimum.
+      - run: python3 research/gc012-796/aggregate.py d2-results --n-range 4:171 --d-list 2 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gc012-796-d2-aggregated
+          path: d2-results/aggregated.json
+
+  check-d4:
+    needs: report-d2
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
+            27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - name: run single check
+        run: python3 research/gc012-796/sat_depth_bounded.py --single-check --d 4 --n ${{ matrix.n }} --budget-seconds 2700 --out "result-D4-N${{ matrix.n }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-D4-N${{ matrix.n }}
+          path: result-D4-N${{ matrix.n }}.json
+          if-no-files-found: warn
+
+  report-d4:
+    needs: check-d4
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: result-D4-N*
+          path: d4-results
+          merge-multiple: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 research/gc012-796/aggregate.py d4-results --n-range 4:49 --d-list 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gc012-796-d4-aggregated
+          path: d4-results/aggregated.json
+
+  check-d5:
+    needs: report-d4
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
+            27, 28, 29, 30]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - name: run single check
+        run: python3 research/gc012-796/sat_depth_bounded.py --single-check --d 5 --n ${{ matrix.n }} --budget-seconds 2700 --out "result-D5-N${{ matrix.n }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-D5-N${{ matrix.n }}
+          path: result-D5-N${{ matrix.n }}.json
+          if-no-files-found: warn
+
+  report-d5:
+    needs: check-d5
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: result-D5-N*
+          path: d5-results
+          merge-multiple: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 research/gc012-796/aggregate.py d5-results --n-range 4:31 --d-list 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gc012-796-d5-aggregated
+          path: d5-results/aggregated.json

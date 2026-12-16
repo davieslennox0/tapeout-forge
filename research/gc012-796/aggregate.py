@@ -68,20 +68,22 @@ def main():
             "reachable_gates": best["reachable_gates"],
             "true_depth": best["true_depth"],
             "C_with_buffers": best["C_with_buffers"],
+            "C_raw": best.get("C_raw"),
             "netlistHex": best["netlistHex"],
             "nIn": best["nIn"], "nOut": best["nOut"],
             "floor_proven": floor_proven,
             "unresolved_below_min": unresolved_below,  # e.g. [(23, "timeout")] if N=23 never finished
+            "beats_796_buffered": best["C_with_buffers"] < 10976,
         })
 
-    print("\n| D | min gates (N) | depth | C (with buffers) | floor proven |")
-    print("|---|---|---|---|---|")
+    print("\n| D | min gates (N) | depth | C (buffered) | C (raw) | beats #796 (10976) | floor proven |")
+    print("|---|---|---|---|---|---|---|")
     for r in rows:
         if r["min_n"] is None:
-            print(f"| {r['D']} | - | - | - | {r['note']} |")
+            print(f"| {r['D']} | - | - | - | - | - | {r['note']} |")
         else:
             proof = "yes (all N<min confirmed UNSAT)" if r["floor_proven"] else f"NO - unresolved: {r['unresolved_below_min']}"
-            print(f"| {r['D']} | {r['reachable_gates']} | {r['true_depth']} | {r['C_with_buffers']} | {proof} |")
+            print(f"| {r['D']} | {r['reachable_gates']} | {r['true_depth']} | {r['C_with_buffers']} | {r['C_raw']} | {r['beats_796_buffered']} | {proof} |")
 
     out = {"rows": rows, "any_encoding_bug": any_bug, "n_range": [lo_n, hi_n], "d_list": d_values}
     with open(os.path.join(args.results_dir, "aggregated.json"), "w") as f:
@@ -93,13 +95,13 @@ def main():
             f.write("## GC-012 depth-bounded exact synthesis - aggregated sweep\n\n")
             if any_bug:
                 f.write("**ENCODING BUG DETECTED - see job logs. Do not trust any result below.**\n\n")
-            f.write("| D | min gates (N) | depth | C (with buffers) | floor proven |\n|---|---|---|---|---|\n")
+            f.write("| D | min gates (N) | depth | C (buffered) | C (raw) | beats #796 (10976) | floor proven |\n|---|---|---|---|---|---|---|\n")
             for r in rows:
                 if r["min_n"] is None:
-                    f.write(f"| {r['D']} | - | - | - | {r['note']} |\n")
+                    f.write(f"| {r['D']} | - | - | - | - | - | {r['note']} |\n")
                 else:
                     proof = "yes" if r["floor_proven"] else f"NO - unresolved: {r['unresolved_below_min']}"
-                    f.write(f"| {r['D']} | {r['reachable_gates']} | {r['true_depth']} | {r['C_with_buffers']} | {proof} |\n")
+                    f.write(f"| {r['D']} | {r['reachable_gates']} | {r['true_depth']} | {r['C_with_buffers']} | {r['C_raw']} | {r['beats_796_buffered']} | {proof} |\n")
 
     if any_bug:
         sys.exit(1)

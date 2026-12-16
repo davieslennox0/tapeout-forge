@@ -10,3 +10,4 @@ contracts/lib/
 apps/web/src/data/gallery.json
 deweb-manifest.json
 .deweb-cpu-cache.json
+research/gc012-796/__pycache__/
