@@ -6,31 +6,45 @@
 // under BOTH conventions (buffered - the one this repo's own Cref values are declared under,
 // docs/CONVENTION-CHECK.md - and raw/unbuffered, to answer the challenge in its own terms too).
 //
-// Run: npx tsx research/gc012-796/verify-results.ts <path-to-aggregated.json>
-import { readFileSync } from "node:fs";
+// Run: npx tsx research/gc012-796/verify-results.ts <path-to-aggregated.json OR a directory of
+//      result-D*-N*.json files - either form is accepted, only the "sat" entries get checked>
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import path_ from "node:path";
 import { parse as parseNetlist, evalCombinational, circuitDepth, computeCost, computeQ } from "../../packages/core/src/index.js";
 
 const tasks = JSON.parse(readFileSync("packages/core/scripts/tasks.json", "utf8"));
 const task12 = tasks.tasks.find((t: any) => t.id === 12);
-const path = process.argv[2] ?? "research/gc012-796/aggregated.json";
-const agg = JSON.parse(readFileSync(path, "utf8"));
+const target = process.argv[2] ?? "research/gc012-796/aggregated.json";
+
+let rows: any[];
+if (statSync(target).isDirectory()) {
+  rows = readdirSync(target)
+    .filter((f) => /^result-D\d+-N\d+\.json$/.test(f))
+    .map((f) => JSON.parse(readFileSync(path_.join(target, f), "utf8")));
+} else {
+  rows = JSON.parse(readFileSync(target, "utf8")).rows;
+}
 
 let anyFail = false;
-for (const r of agg.rows) {
+for (const r of rows) {
+  if (r.status && r.status !== "sat") {
+    console.log(`D=${r.D} N=${r.N}: status=${r.status} - nothing to verify.`);
+    continue;
+  }
   if (!r.netlistHex) {
     console.log(`D=${r.D}: no SAT witness in tested range (${r.note ?? "n/a"}) - nothing to verify.`);
     continue;
   }
   const nl = parseNetlist(Buffer.from(r.netlistHex.slice(2), "hex"), r.nIn, r.nOut);
   let mismatches = 0;
-  let rows = 0;
+  let nChecked = 0;
   for (const v of task12.vectors as { input: string; expectedOut: string }[]) {
     const inp = parseInt(v.input, 16) & ((1 << r.nIn) - 1);
     const wantOut = parseInt(v.expectedOut, 16);
     const inpBits = Array.from({ length: r.nIn }, (_, i) => (inp >> i) & 1);
     const outBits = evalCombinational(nl, inpBits);
     for (let k = 0; k < r.nOut; k++) {
-      rows++;
+      nChecked++;
       if (outBits[k] !== ((wantOut >> k) & 1)) mismatches++;
     }
   }
@@ -47,7 +61,7 @@ for (const r of agg.rows) {
     && report.fabx.withBuffers.C === r.C_with_buffers
     && (r.C_raw == null || Craw === r.C_raw);
 
-  console.log(`\nD=${r.D}: exported gates=${nl.gates.length} depth(with buf)=${depthWithBuffers} mismatches=${mismatches}/${rows}`);
+  console.log(`\nD=${r.D}: exported gates=${nl.gates.length} depth(with buf)=${depthWithBuffers} mismatches=${mismatches}/${nChecked}`);
   console.log(`  buffered: A=${report.fabx.withBuffers.A} d=${report.fabx.withBuffers.d} C=${report.fabx.withBuffers.C} q=${qBuffered.toFixed(3)} (python said C=${r.C_with_buffers})`);
   console.log(`  raw:      A=${Araw} d=${draw} C=${Craw} q=${qRaw.toFixed(3)} (python said C=${r.C_raw})`);
   console.log(`  beats #796 buffered (10976)? ${report.fabx.withBuffers.C < 10976}   beats #796 raw (3000)? ${Craw < 3000}`);

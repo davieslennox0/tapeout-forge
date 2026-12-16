@@ -1,0 +1,160 @@
+name: GC-012 #796 priority checks (sanity + top-down D4/D5)
+on:
+  push:
+    branches: [sat-exact-796]
+    paths:
+      - research/gc012-796/**
+      - .github/workflows/gc012-796-priority.yml
+  workflow_dispatch: {}
+
+jobs:
+  # #796 IS a known SAT witness at D=5, N=24 - if our encoding says UNSAT here, the encoding is
+  # broken and every D=3 UNSAT result from the other sweep is suspect too. This gates D5's
+  # top-down search below; it does NOT gate D4 (independent question, runs in parallel regardless).
+  sanity-d5-n24:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    outputs:
+      status: ${{ steps.check.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - id: check
+        run: |
+          python3 research/gc012-796/sat_depth_bounded.py --single-check --d 5 --n 24 --budget-seconds 2700 --out result-D5-N24.json
+          status=$(python3 -c "import json; print(json.load(open('result-D5-N24.json'))['status'])")
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-D5-N24
+          path: result-D5-N24.json
+          if-no-files-found: warn
+
+  verify-sanity:
+    needs: sanity-d5-n24
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: result-D5-N24
+          path: .
+      - run: cat result-D5-N24.json
+      - name: ENCODING BUG CHECK
+        run: |
+          status=$(python3 -c "import json; print(json.load(open('result-D5-N24.json'))['status'])")
+          echo "sanity status: $status"
+          if [ "$status" != "sat" ]; then
+            echo "::error::#796 is a known SAT witness at D=5,N=24 but the encoding returned '$status'. STOP - do not trust any D=3/D=4/D=5 UNSAT result until this is fixed."
+            exit 1
+          fi
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - name: independent TS re-verification of the sanity witness
+        run: npx tsx research/gc012-796/verify-results.ts .
+
+  check-d4-topdown:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [42, 38, 34, 30, 26]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - run: python3 research/gc012-796/sat_depth_bounded.py --single-check --d 4 --n ${{ matrix.n }} --budget-seconds 2700 --out "result-D4-N${{ matrix.n }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-D4-N${{ matrix.n }}
+          path: result-D4-N${{ matrix.n }}.json
+          if-no-files-found: warn
+
+  report-d4-topdown:
+    needs: check-d4-topdown
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: result-D4-N*
+          path: d4-topdown
+          merge-multiple: true
+      - run: python3 research/gc012-796/adhoc_table.py d4-topdown
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: npx tsx research/gc012-796/verify-results.ts d4-topdown
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gc012-796-d4-topdown-results
+          path: d4-topdown/
+
+  check-d5-topdown:
+    needs: [sanity-d5-n24, verify-sanity]
+    if: needs.sanity-d5-n24.outputs.status == 'sat' && needs.verify-sanity.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [23, 22, 21, 20, 19, 18]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - run: python3 research/gc012-796/sat_depth_bounded.py --single-check --d 5 --n ${{ matrix.n }} --budget-seconds 2700 --out "result-D5-N${{ matrix.n }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-D5-N${{ matrix.n }}
+          path: result-D5-N${{ matrix.n }}.json
+          if-no-files-found: warn
+
+  report-d5-topdown:
+    needs: check-d5-topdown
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: result-D5-N*
+          path: d5-topdown
+          merge-multiple: true
+      - run: python3 research/gc012-796/adhoc_table.py d5-topdown
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: npx tsx research/gc012-796/verify-results.ts d5-topdown
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gc012-796-d5-topdown-results
+          path: d5-topdown/
