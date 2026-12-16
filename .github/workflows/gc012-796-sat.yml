@@ -1,5 +1,13 @@
 name: GC-012 #796 depth-bounded SAT sweep
 on:
+  # workflow_dispatch only becomes runnable once this file exists on the default branch, which
+  # this work deliberately does not touch (research/sandbox branch) - push on this branch is the
+  # only trigger that actually fires until/unless this is merged.
+  push:
+    branches: [sat-exact-796]
+    paths:
+      - research/gc012-796/**
+      - .github/workflows/gc012-796-sat.yml
   workflow_dispatch:
     inputs:
       sweep:
@@ -18,7 +26,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install python-sat
-      - run: python3 research/gc012-796/sat_depth_bounded.py --sweep "${{ github.event.inputs.sweep }}" --max-n "${{ github.event.inputs.max-n }}"
+      - run: python3 research/gc012-796/sat_depth_bounded.py --sweep "${{ github.event.inputs.sweep || '3,4,5,6' }}" --max-n "${{ github.event.inputs.max-n || '64' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
