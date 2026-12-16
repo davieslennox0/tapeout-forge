@@ -1,0 +1,26 @@
+name: GC-012 #796 depth-bounded SAT sweep
+on:
+  workflow_dispatch:
+    inputs:
+      sweep:
+        description: "Depth values to sweep (comma-separated)"
+        default: "3,4,5,6"
+      max-n:
+        description: "Max gate count to search up to per depth"
+        default: "64"
+jobs:
+  sat-sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - run: python3 research/gc012-796/sat_depth_bounded.py --sweep "${{ github.event.inputs.sweep }}" --max-n "${{ github.event.inputs.max-n }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gc012-796-sat-results
+          path: research/gc012-796/results.json
