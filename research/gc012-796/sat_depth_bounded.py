@@ -42,6 +42,7 @@ Needs: pip install python-sat[cadical]  (falls back to Glucose3 if Cadical153 un
 import argparse
 import json
 import os
+import signal
 import sys
 import time
 
@@ -375,11 +376,72 @@ def find_min_n(D, target_bits, solver_cls, max_n, log):
     }
 
 
+class SoftTimeout(Exception):
+    pass
+
+
+def _alarm_handler(signum, frame):
+    raise SoftTimeout()
+
+
+def single_check(D, N, budget_s, out_path):
+    """One (D,N) SAT/UNSAT check, for a matrix-job cell. ALWAYS writes out_path - on a genuine
+    solver timeout (self-enforced via SIGALRM, a bit under the job's own timeout-minutes so this
+    always wins the race against being killed uncleanly) it writes status:"timeout", not nothing,
+    so a killed/timed-out matrix job still leaves a real, honest artifact behind instead of a gap
+    that could be misread as "UNSAT"."""
+    task12, target_bits = load_gc012_targets()
+    result = {"D": D, "N": N, "status": None}
+    old_handler = signal.signal(signal.SIGALRM, _alarm_handler)
+    signal.alarm(budget_s)
+    t0 = time.time()
+    try:
+        r, nclauses, nvars = solve_one(N, D, target_bits, PreferredSolver)
+        signal.alarm(0)
+        elapsed = time.time() - t0
+        if r is None:
+            result.update(status="unsat", elapsed_s=round(elapsed, 1), clauses=nclauses, vars=nvars)
+        else:
+            if r["mismatches"] != 0 or not r["depth_ok"]:
+                result.update(status="encoding_bug", elapsed_s=round(elapsed, 1), detail=str(r))
+            else:
+                netlist_hex, _ = export_netlist_hex(r["gates"], r["out_map"])
+                A = r["reachable_gate_count"] + 2 * N_OUT
+                d = r["true_depth"] + 2
+                result.update(
+                    status="sat", elapsed_s=round(elapsed, 1), clauses=nclauses, vars=nvars,
+                    reachable_gates=r["reachable_gate_count"], true_depth=r["true_depth"],
+                    A_with_buffers=A, d_with_buffers=d, C_with_buffers=A * d ** 3,
+                    netlistHex=netlist_hex, nIn=N_IN, nOut=N_OUT,
+                )
+    except SoftTimeout:
+        result.update(status="timeout", elapsed_s=round(time.time() - t0, 1), budget_s=budget_s)
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old_handler)
+
+    with open(out_path, "w") as f:
+        json.dump(result, f, indent=2)
+    print(json.dumps(result, indent=2))
+    return result
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sweep", default="3,4,5,6")
     ap.add_argument("--max-n", type=int, default=40)
+    ap.add_argument("--single-check", action="store_true", help="run exactly one (D,N) check for a matrix job")
+    ap.add_argument("--d", type=int, help="depth bound, with --single-check")
+    ap.add_argument("--n", type=int, help="gate count, with --single-check")
+    ap.add_argument("--budget-seconds", type=int, default=3300, help="soft per-check timeout, with --single-check")
+    ap.add_argument("--out", default="result.json", help="output path, with --single-check")
     args = ap.parse_args()
+
+    if args.single_check:
+        assert args.d is not None and args.n is not None, "--single-check needs --d and --n"
+        single_check(args.d, args.n, args.budget_seconds, args.out)
+        return
+
     Ds = [int(x) for x in args.sweep.split(",")]
 
     task12, target_bits = load_gc012_targets()
