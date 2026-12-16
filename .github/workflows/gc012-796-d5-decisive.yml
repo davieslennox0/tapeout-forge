@@ -1,0 +1,87 @@
+name: GC-012 #796 decisive cell - D5 N23 (cadical + kissat in parallel)
+on:
+  push:
+    branches: [sat-exact-796]
+    paths:
+      - research/gc012-796/single_check_kissat.py
+      - .github/workflows/gc012-796-d5-decisive.yml
+  workflow_dispatch: {}
+
+jobs:
+  # The encoding-validation injection test (SAT in 0.036s on #796's real circuit) already replaced
+  # the D=5,N=24 search as the encoder's correctness gate - this cell, D=5,N=23 (the actual
+  # beat-#796 ceiling), is now the one decisive, still-open question in the whole challenge. Full
+  # 6h job budget (GH Actions' own hard cap), no 45-min soft kill - the script's own SIGALRM budget
+  # is set just under the job timeout so it still always writes a clean result file instead of
+  # being killed uncleanly, but it's given nearly the whole 6h to actually search. Two independent
+  # SAT backends (Cadical153, Kissat404) on the exact same CNF, in parallel - whichever resolves
+  # first is authoritative; a SAT witness from either is self-verified internally (it would be
+  # written as status "encoding_bug" instead of "sat" if its own re-simulation found a mismatch).
+  check-d5-n23-cadical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - run: python3 research/gc012-796/sat_depth_bounded.py --single-check --d 5 --n 23 --budget-seconds 21000 --out result-D5-N23.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-D5-N23-cadical
+          path: result-D5-N23.json
+          if-no-files-found: warn
+
+  check-d5-n23-kissat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - run: python3 research/gc012-796/single_check_kissat.py --d 5 --n 23 --budget-seconds 21000 --out result-D5-N23.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-D5-N23-kissat
+          path: result-D5-N23.json
+          if-no-files-found: warn
+
+  report-d5-n23:
+    needs: [check-d5-n23-cadical, check-d5-n23-kissat]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: result-D5-N23-cadical
+          path: d5n23-results/cadical
+      - uses: actions/download-artifact@v4
+        with:
+          name: result-D5-N23-kissat
+          path: d5n23-results/kissat
+      - name: cadical result
+        run: python3 research/gc012-796/adhoc_table.py d5n23-results/cadical
+      - name: kissat result
+        run: python3 research/gc012-796/adhoc_table.py d5n23-results/kissat
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - name: independently re-verify cadical result (if sat)
+        run: npx tsx research/gc012-796/verify-results.ts d5n23-results/cadical
+      - name: independently re-verify kissat result (if sat)
+        run: npx tsx research/gc012-796/verify-results.ts d5n23-results/kissat
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gc012-796-d5-n23-decisive-results
+          path: d5n23-results/
