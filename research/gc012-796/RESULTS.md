@@ -107,3 +107,14 @@ resolves UNSAT, **#796 is proven optimal under our cost convention, at every dep
 proof, not a best-effort search result. This file will be updated with that result and, if a
 better circuit is found at any depth, its independently-reverified netlist and both-convention
 cost before anything is proposed for tape-out.
+
+## 7. D=5, N=23 (decisive cell) — open, timed out
+
+GitHub Actions run 49880787079 (jobs `check-d5-n23-kissat`, `check-d5-n23-cadical`), started
+2026-12-16 19:10 UTC. Both solver steps were given `--budget-seconds 21000` (~5h50m) and were
+cancelled at ~01:05 UTC when that budget ran out. Neither produced a result file, so neither
+SAT nor UNSAT was established.
+
+Status: **open (timed out after ~5h50m budget)**. This is not an UNSAT result. #796 is therefore
+proven optimal only at D=1,2,3,4,6,7,8 and D>=9, not at D=5, and the claim in Section 6 stands
+as provisional.
