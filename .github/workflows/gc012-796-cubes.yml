@@ -1,5 +1,10 @@
 name: GC-012 #796 cube pilot - D5 N23 (2^5 cubes, cadical)
 on:
+  push:
+    branches: [sat-exact-796]
+    paths:
+      - research/gc012-796/cube_check.py
+      - .github/workflows/gc012-796-cubes.yml
   workflow_dispatch: {}
 
 jobs:
