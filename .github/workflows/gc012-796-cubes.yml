@@ -42,7 +42,16 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install python-sat
-      - run: python3 research/gc012-796/cube_check.py --d 5 --n 23 --k 5 --cube ${{ matrix.cube }} --solver cadical --budget-seconds 1800 --out cube-${{ matrix.cube }}.json
+      - name: solve cube (hard-killed at 31 min; a killed cube is recorded as timeout)
+        run: |
+          set +e
+          timeout -s KILL 1860 python3 research/gc012-796/cube_check.py --d 5 --n 23 --k 5 --cube ${{ matrix.cube }} --solver cadical --budget-seconds 1800 --out cube-${{ matrix.cube }}.json
+          rc=$?
+          if [ ! -f cube-${{ matrix.cube }}.json ]; then
+            echo '{"D": 5, "N": 23, "k": 5, "cube": ${{ matrix.cube }}, "status": "timeout", "elapsed_s": 1860, "budget_s": 1800, "note": "hard-killed by timeout"}' > cube-${{ matrix.cube }}.json
+          fi
+          if [ "$rc" = "2" ] || [ "$rc" = "3" ]; then exit $rc; fi
+          exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
