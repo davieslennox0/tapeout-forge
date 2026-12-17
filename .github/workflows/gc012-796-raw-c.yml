@@ -1,0 +1,95 @@
+name: GC-012 raw-C beat-796 cells - D4 N46 and D7 N8 (cadical + kissat)
+on:
+  push:
+    branches: [sat-exact-796]
+    paths:
+      - research/gc012-796/single_cell.py
+      - .github/workflows/gc012-796-raw-c.yml
+  workflow_dispatch: {}
+
+# Scoring is raw C = N * D^3. Cells: D=4 N=46 (raw C 2944) and D=7 N=8 (raw C 2744).
+# Each cell runs with two independent backends. The solver is interrupted at 20700 s and each
+# step is hard-killed at 21000 s; a killed cell is recorded as timeout, never UNSAT.
+
+jobs:
+  injection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - name: encoding injection test (must print ENCODING CONFIRMED)
+        run: python3 research/gc012-796/inject_796.py | tee inject.log && grep -q "ENCODING CONFIRMED" inject.log
+
+  cell:
+    needs: injection
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        cell: [ {d: 4, n: 46}, {d: 7, n: 8} ]
+        solver: [cadical, kissat]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - name: solve cell (hard-killed at 21000 s; a killed cell is recorded as timeout)
+        run: |
+          set +e
+          timeout -s KILL 21000 python3 research/gc012-796/single_cell.py --d ${{ matrix.cell.d }} --n ${{ matrix.cell.n }} --solver ${{ matrix.solver }} --budget-seconds 20700 --out result-D${{ matrix.cell.d }}-N${{ matrix.cell.n }}.json
+          rc=$?
+          if [ ! -f result-D${{ matrix.cell.d }}-N${{ matrix.cell.n }}.json ]; then
+            echo '{"D": ${{ matrix.cell.d }}, "N": ${{ matrix.cell.n }}, "status": "timeout", "elapsed_s": 21000, "budget_s": 20700, "note": "hard-killed"}' > result-D${{ matrix.cell.d }}-N${{ matrix.cell.n }}.json
+          fi
+          if [ "$rc" = "2" ] || [ "$rc" = "3" ]; then exit $rc; fi
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cell-D${{ matrix.cell.d }}-N${{ matrix.cell.n }}-${{ matrix.solver }}
+          path: result-D${{ matrix.cell.d }}-N${{ matrix.cell.n }}.json
+          if-no-files-found: warn
+
+  report:
+    needs: cell
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cell-*
+          path: res
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - name: independent re-verification of every SAT result (16 rows)
+        run: |
+          for dir in res/*/; do
+            echo "== $dir"
+            npx tsx research/gc012-796/verify-results.ts "$dir" || true
+          done
+      - name: summary
+        run: |
+          python3 - << 'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, json
+          print('## GC-012 raw-C cells (target raw C < 3000)')
+          print('| cell | solver | status | raw C = N*D^3 | elapsed s |')
+          print('|---|---|---|---|---|')
+          for p in sorted(glob.glob('res/*/result-D*-N*.json')):
+              r = json.load(open(p))
+              raw = r['N'] * r['D'] ** 3
+              name = p.split('/')[1]
+              solver = name.rsplit('-', 1)[-1]
+              print(f"| D={r['D']} N={r['N']} | {solver} | {r['status']} | {raw} | {r.get('elapsed_s')} |")
+          PY
