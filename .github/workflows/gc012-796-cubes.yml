@@ -1,0 +1,85 @@
+name: GC-012 #796 cube pilot - D5 N23 (2^5 cubes, cadical)
+on:
+  workflow_dispatch: {}
+
+jobs:
+  # Guardrail 1: the encoder must still accept #796's real circuit at D=5,N=24 before any cube
+  # result means anything. Cubes don't start unless this passes.
+  injection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - name: encoding injection test (must print ENCODING CONFIRMED)
+        run: python3 research/gc012-796/inject_796.py | tee inject.log && grep -q "ENCODING CONFIRMED" inject.log
+
+  # Guardrail 2: cube variables are layer_vars[(j+1,1)] for j=0..4, i.e. 5 Boolean variables.
+  # Each of the 32 cube indices fixes all 5 to one sign pattern, so the cubes partition the space.
+  # Guardrail 3: a SAT cube exits 2, which with fail-fast cancels the other cubes.
+  # Guardrail 4: a cube that times out writes status "timeout" and exits 0; the aggregator
+  # refuses to call the cell UNSAT unless every cube is UNSAT.
+  cube:
+    needs: injection
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: true
+      max-parallel: 20
+      matrix:
+        cube: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-sat
+      - run: python3 research/gc012-796/cube_check.py --d 5 --n 23 --k 5 --cube ${{ matrix.cube }} --solver cadical --budget-seconds 1800 --out cube-${{ matrix.cube }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cube-${{ matrix.cube }}
+          path: cube-${{ matrix.cube }}.json
+          if-no-files-found: warn
+
+  aggregate:
+    needs: cube
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cube-*
+          path: cubes
+          merge-multiple: true
+      - name: tally cubes
+        run: |
+          python3 - << 'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, json, collections
+          rows = [json.load(open(p)) for p in sorted(glob.glob('cubes/cube-*.json'))]
+          c = collections.Counter(r['status'] for r in rows)
+          total = 32
+          print('## D=5 N=23 cube pilot')
+          print(f'- cubes reported: {len(rows)} of {total}')
+          for s in ['unsat', 'timeout', 'sat', 'encoding_bug']:
+              print(f'- {s}: {c.get(s, 0)}')
+          times = [r['elapsed_s'] for r in rows if r.get('elapsed_s') is not None]
+          if times:
+              print(f'- slowest solve: {max(times)} s, median: {sorted(times)[len(times)//2]} s')
+          if c.get('sat'):
+              print('**SAT cube found - cell is not optimal at N=23; verify the netlist.**')
+          elif len(rows) == total and c.get('unsat') == total:
+              print('**All 32 cubes UNSAT - D=5 N=23 is UNSAT.**')
+          else:
+              print('**Not closed: at least one cube is missing, timed out, or unresolved. Cell stays open.**')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gc012-796-cube-pilot-results
+          path: cubes/
+          if-no-files-found: warn
