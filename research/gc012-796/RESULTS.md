@@ -128,3 +128,24 @@ injection test (D=5, N=24, #796's real circuit) passed first.
 Result: **32 cubes x 30 min = 0 SAT / 0 UNSAT / 32 timeout.** Every cube hit its budget. No cube
 was solved, so this run establishes nothing about D=5, N=23 beyond that the split is too hard at
 a 30-minute budget. The cell remains **open**.
+
+
+## 8. Target switch: raw C = N x D^3 (FabX PodMining convention)
+
+FabX confirmed PodMining scores raw C = N x D^3 with no buffers. #796 = 3,000 under this formula.
+A cell beats #796 when N x D^3 < 3000. The buffered numbers above (A_with_buffers, d_with_buffers)
+are kept as a note only; they are not the target any more.
+
+Beat-ceilings under raw C:
+- D=4: N <= 46 (3000/64 = 46.9). Proven UNSAT through N=42 only. **Open: N=43..46.**
+- D=5: N <= 23 (3000/125 = 24, N=24 ties, not beats). **Open: N=23 (see Section 7).**
+- D=6: N <= 13. Proven UNSAT at N=13 (Section 5 table).
+- D=7: N <= 8 (3000/343 = 8.75). Proven UNSAT through N=7. **Open: N=8.**
+- D=8: N <= 5. Covered by D=6 N=13 UNSAT (<=5 gates implies depth <=5).
+
+Pending cells (workflow `gc012-796-raw-c.yml`, run 50078587923 queued at time of writing):
+- D=4 N=46 (raw C 2944), cadical + kissat, 5h50m budget each
+- D=7 N=8 (raw C 2744), cadical + kissat, 5h50m budget each
+
+Rule: a timeout is recorded as open, never UNSAT. Any SAT must pass independent re-verification on
+all 16 rows before it is reported. Nothing here authorizes tape-out or any transaction.
