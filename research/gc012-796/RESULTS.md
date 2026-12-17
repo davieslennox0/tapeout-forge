@@ -137,15 +137,19 @@ A cell beats #796 when N x D^3 < 3000. The buffered numbers above (A_with_buffer
 are kept as a note only; they are not the target any more.
 
 Beat-ceilings under raw C:
-- D=4: N <= 46 (3000/64 = 46.9). Proven UNSAT through N=42 only. **Open: N=43..46.**
+- D=4: N <= 46 (3000/64 = 46.9). **Closed: UNSAT at N=46.**
 - D=5: N <= 23 (3000/125 = 24, N=24 ties, not beats). **Open: N=23 (see Section 7).**
 - D=6: N <= 13. Proven UNSAT at N=13 (Section 5 table).
-- D=7: N <= 8 (3000/343 = 8.75). Proven UNSAT through N=7. **Open: N=8.**
+- D=7: N <= 8 (3000/343 = 8.75). **Closed: UNSAT at N=8.**
 - D=8: N <= 5. Covered by D=6 N=13 UNSAT (<=5 gates implies depth <=5).
 
-Pending cells (workflow `gc012-796-raw-c.yml`, run 50078587923 queued at time of writing):
-- D=4 N=46 (raw C 2944), cadical + kissat, 5h50m budget each
-- D=7 N=8 (raw C 2744), cadical + kissat, 5h50m budget each
+Results (workflow `gc012-796-raw-c.yml`, run 50078587923; injection test passed first):
+- **D=4 N=46 (raw C 2944): UNSAT** on both Cadical (1347 s) and Kissat (4769 s). Because the encoder
+  allows unused gates, UNSAT at N=46 closes every N <= 46 at D=4, so N=43..45 need no separate run.
+- **D=7 N=8 (raw C 2744): UNSAT** on both Cadical and Kissat (0.1 s). Closes D=7 for N <= 8.
+
+Consequence under raw C: D=4 and D=7 no longer have an open beat-796 cell. The only open raw-C
+cell is **D=5, N=23 (raw C 2875)**, see Section 7; its 32-cube pilot timed out on every cube.
 
 Rule: a timeout is recorded as open, never UNSAT. Any SAT must pass independent re-verification on
 all 16 rows before it is reported. Nothing here authorizes tape-out or any transaction.
