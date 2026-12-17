@@ -118,3 +118,13 @@ SAT nor UNSAT was established.
 Status: **open (timed out after ~5h50m budget)**. This is not an UNSAT result. #796 is therefore
 proven optimal only at D=1,2,3,4,6,7,8 and D>=9, not at D=5, and the claim in Section 6 stands
 as provisional.
+
+### 7a. Cube pilot (measured timeout, not a proof)
+
+GitHub Actions run 49986422957 (`gc012-796-cubes.yml`): D=5, N=23, split on 5 layer variables into
+32 cubes (cadical), 30-minute solver budget per cube, each job hard-killed at 31 minutes. The
+injection test (D=5, N=24, #796's real circuit) passed first.
+
+Result: **32 cubes x 30 min = 0 SAT / 0 UNSAT / 32 timeout.** Every cube hit its budget. No cube
+was solved, so this run establishes nothing about D=5, N=23 beyond that the split is too hard at
+a 30-minute budget. The cell remains **open**.
