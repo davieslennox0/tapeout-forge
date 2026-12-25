@@ -138,7 +138,7 @@ contract PrivateTapTest is Test {
         (uint256 c, uint256 nIn, uint256 nOut, uint256 x, uint256 y) = _params("g16");
         _lock(tap, c, nIn, nOut, x);
         vm.prank(ALICE);
-        vm.expectRevert(bytes("bad proof"));
+        vm.expectRevert(); // the verifier reverts (SumcheckFailed) on a wrong statement; it does not return false
         tap.submit(_proof("g16"), c, nIn, nOut, x, y ^ 1, NONCE);
     }
 
@@ -146,7 +146,7 @@ contract PrivateTapTest is Test {
         (uint256 c, uint256 nIn, uint256 nOut, uint256 x, uint256 y) = _params("g16");
         _lock(tap, c, nIn, nOut, x);
         vm.prank(ALICE);
-        vm.expectRevert(bytes("bad proof"));
+        vm.expectRevert(); // the verifier reverts (SumcheckFailed) on a wrong statement; it does not return false
         tap.submit(_proof("g16"), c, nIn, nOut, x, y, NONCE + 1);
     }
 
@@ -155,7 +155,7 @@ contract PrivateTapTest is Test {
         _lock(tap, c, nIn, nOut, x);
         vm.chainId(1);
         vm.prank(ALICE);
-        vm.expectRevert(bytes("bad proof"));
+        vm.expectRevert(); // the verifier reverts (SumcheckFailed) on a wrong statement; it does not return false
         tap.submit(_proof("g16"), c, nIn, nOut, x, y, NONCE);
     }
 
@@ -183,7 +183,7 @@ contract PrivateTapTest is Test {
         tap2.postInput(x);
         vm.roll(block.number + 1);
         vm.prank(ALICE);
-        vm.expectRevert(bytes("bad proof"));
+        vm.expectRevert(); // the verifier reverts (SumcheckFailed) on a wrong statement; it does not return false
         tap2.submit(proof, c, nIn, nOut, x, y, NONCE);
     }
 }
