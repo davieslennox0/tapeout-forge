@@ -88,7 +88,7 @@ def main():
     p, dt, _ = run(["bb", "write_vk", "--scheme", "ultra_honk", "--oracle_hash", "keccak",
                     "-b", str(CIRC / "target" / "private_tap.json"), "-o", str(vk_dir)], CIRC)
     assert p.returncode == 0, p.stderr[-2000:]
-    sol = ROOT / "contracts" / "src" / "HonkVerifier.sol"
+    sol = ROOT / "tap-verifier" / "src" / "HonkVerifier.sol"
     p, dt, _ = run(["bb", "write_solidity_verifier", "-k", str(vk_dir / "vk"), "-o", str(sol)], CIRC)
     assert p.returncode == 0, p.stderr[-2000:]
     summary["verifier_bytes"] = sol.stat().st_size
@@ -163,7 +163,7 @@ def main():
         assert p.returncode == 0, p.stderr[-2000:]
 
         # 5. fixtures for the contract tests: proof bytes and the public values
-        fx = ROOT / "contracts" / "test" / "fixtures" / name
+        fx = ROOT / "tap-verifier" / "test" / "fixtures" / name
         fx.mkdir(parents=True, exist_ok=True)
         shutil.copy(pdir / "proof", fx / "proof")
         (fx / "params.json").write_text(json.dumps({"commit": str(commit), "n_in": str(n_in),

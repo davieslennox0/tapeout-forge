@@ -43,7 +43,7 @@ jobs:
         run: bash scripts/run.sh
 
       - name: Contract tests on a local X Layer fork (no transactions)
-        working-directory: contracts
+        working-directory: tap-verifier
         run: forge test -vv --fork-url https://rpc.xlayer.tech | tee ../out/forge.log
 
       - name: Summary
