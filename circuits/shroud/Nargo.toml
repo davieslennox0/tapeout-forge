@@ -1,0 +1,6 @@
+[package]
+name = "shroud_lib"
+type = "lib"
+authors = ["martinvibes (Shroud, MIT); adapted for the private-run spike"]
+
+[dependencies]

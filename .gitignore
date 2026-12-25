@@ -1,13 +1,8 @@
-node_modules/
-dist/
-*.tsbuildinfo
-.pnpm-store/
-
-# Foundry build artifacts / deps (contracts/lib fetched via forge install)
+circuits/target/
+circuits/private_tap/Prover_*.toml
+circuits/commit/Prover_*.toml
+out/
 contracts/out/
 contracts/cache/
 contracts/lib/
-apps/web/src/data/gallery.json
-deweb-manifest.json
-.deweb-cpu-cache.json
-research/gc012-796/__pycache__/
+contracts/src/HonkVerifier.sol

@@ -1,0 +1,7 @@
+[package]
+name = "tapcommit"
+type = "lib"
+authors = ["private-run spike"]
+
+[dependencies]
+shroud_lib = { path = "../shroud" }

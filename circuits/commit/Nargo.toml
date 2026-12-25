@@ -1,0 +1,8 @@
+[package]
+name = "commit"
+type = "bin"
+authors = ["private-run spike"]
+
+[dependencies]
+shroud_lib = { path = "../shroud" }
+tapcommit = { path = "../tapcommit" }
