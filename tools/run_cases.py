@@ -85,7 +85,7 @@ def main():
     summary["tools"]["nargo"] = subprocess.run(["nargo", "--version"], capture_output=True, text=True).stdout.strip()
     vk_dir = OUT / "vk"
     vk_dir.mkdir(exist_ok=True)
-    p, dt, _ = run(["bb", "write_vk", "--scheme", "ultra_honk", "--oracle_hash", "keccak",
+    p, dt, _ = run(["bb", "write_vk", "-t", "evm",
                     "-b", str(CIRC / "target" / "private_tap.json"), "-o", str(vk_dir)], CIRC)
     assert p.returncode == 0, p.stderr[-2000:]
     sol = ROOT / "tap-verifier" / "src" / "HonkVerifier.sol"
@@ -148,7 +148,7 @@ def main():
         # 4. prove (succinct UltraHonk, keccak for EVM), verify
         pdir = OUT / name
         pdir.mkdir(exist_ok=True)
-        p, dt, rss = run(["bb", "prove", "--scheme", "ultra_honk", "--oracle_hash", "keccak",
+        p, dt, rss = run(["bb", "prove", "-t", "evm",
                            "-b", str(CIRC / "target" / "private_tap.json"),
                            "-w", str(CIRC / "target" / f"{name}_good.gz"),
                            "-o", str(pdir)], CIRC, timed=f"{name}_prove")
@@ -156,7 +156,7 @@ def main():
         rec["prove_s"], rec["prove_peak_rss_mb"] = round(dt, 1), (rss // 1024 if rss else None)
         rec["proof_bytes"] = (pdir / "proof").stat().st_size
         rec["public_inputs_bytes"] = (pdir / "public_inputs").stat().st_size
-        p, dt, _ = run(["bb", "verify", "--scheme", "ultra_honk", "--oracle_hash", "keccak",
+        p, dt, _ = run(["bb", "verify", "-t", "evm",
                         "-k", str(vk_dir / "vk"), "-p", str(pdir / "proof"), "-i", str(pdir / "public_inputs")], CIRC)
         rec["verify_ok"] = p.returncode == 0
         rec["verify_s"] = round(dt, 3)
