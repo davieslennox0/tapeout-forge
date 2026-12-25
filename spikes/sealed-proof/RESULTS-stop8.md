@@ -35,3 +35,22 @@ Yes, on a free runner, for this test circuit: the 18-input, 51-gate stop rule wa
 - Test rule and test circuit only. No real stop rule was supplied.
 - Single run; no timing variance measured.
 - 16 min per proof. Scaling beyond 18 inputs is untested.
+
+## Update: rule hash, salted commitment, succinct receipt, Groth16 wrap (run 51785055949)
+
+Test circuits only. Whole job 1 h 54 min (inside the 2 h limit).
+
+- rule_hash = SHA-256("sealed-rule/v1" || "stop8" || n_inputs || packed 2^18-row truth table). Row r = bit (r mod 8) of byte (r div 8), LSB first; bit i of r is input i. Buyer recomputes with `tools/recompute.py` from the public table definition. CI check: recomputed value matches the journal.
+- circuit_commit = SHA-256("sealed-circuit/v1" || n_inputs || output || gate count || gate pairs || 32-byte random salt). The salt is private and is never printed or uploaded. Checks: a different salt gives a different commitment, and so does a different netlist (both true in run).
+- Succinct receipt (correct case): proving 6,449 s (about 107 min). Verify 0.017 s. Receipt 223,762 bytes. Peak memory 9.6 GB (whole process, from `/usr/bin/time`; the in-process VmHWM value is not meaningful because the prover runs as a child).
+- Groth16 wrap (`compress`, Docker): 281 s. Verify 0.005 s on the runner. Receipt 1,033 bytes. Completed, did not run out of memory.
+- Composite run for comparison (earlier, same circuit): 967 s, receipt 563 KB. Succinct took about 6.7x longer on this runner.
+- Negative cases: tampered proof and replayed wrong netlist both rejected by the guest. Wrong netlist to solver: SAT, no proof.
+
+## What leaks (updated)
+
+- Public journal: rule_hash, circuit_commit, n_inputs (18), gate count (51), equivalent flag. The commitment hides the netlist only while the salt stays secret, and only if the salt is at least as hard to guess as the netlist.
+- RISC Zero aims at zero-knowledge, but there is no formal proof of it. Do not treat the receipt as hiding the witness until that is checked.
+- Composite receipts leak execution length (segment structure). Succinct and Groth16 receipts do not expose the segment structure. Whether they hide total cycle count was not checked.
+- The solver step and the LRAT proof run on the runner. Their files are not uploaded, but the runner's disk held the netlist during the job.
+- Public logs: counts, timings, hashes and commitments only. No netlist, salt or LRAT content.
