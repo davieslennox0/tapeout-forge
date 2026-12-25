@@ -33,8 +33,9 @@ jobs:
       - name: Pin risc0-zkvm to latest stable
         working-directory: spikes/sealed-proof
         run: |
-          ver=$(cargo info risc0-zkvm 2>/dev/null | awk '/^version:/{print $2; exit}')
-          echo "risc0-zkvm version: $ver"
+          # risc0-zkvm and risc0-build must match; use the build crate's latest stable for both.
+          ver=$(cargo info risc0-build 2>/dev/null | awk '/^version:/{print $2; exit}')
+          echo "risc0 version (risc0-zkvm and risc0-build): $ver"
           test -n "$ver"
           find . -name Cargo.toml -exec sed -i "s/__RZV__/$ver/g" {} +
           grep -rn "risc0" --include=Cargo.toml . | head
@@ -45,9 +46,11 @@ jobs:
           RISC0_DEV_MODE: ""
         run: |
           export PATH="$HOME/.risc0/bin:$PATH"
+          set -o pipefail
           /usr/bin/time -v cargo run --release -p sealed-host 2>&1 | tee run.log
           echo "--- peak RSS (KB):"
           grep "Maximum resident" run.log || true
+          grep -q "ALL CASES AS EXPECTED" run.log
 
       - name: Summary
         if: always()
