@@ -1,11 +1,6 @@
 name: sealed-lrat spike (pair check, cycle counts)
 
 on:
-  workflow_dispatch:
-    inputs:
-      mode:
-        description: "cycles (executor only) or prove"
-        default: "cycles"
   push:
     branches: [spike/sealed-proof]
     paths:
@@ -71,7 +66,9 @@ jobs:
           export PATH="$HOME/.risc0/bin:$PATH"
           unset RISC0_DEV_MODE
           set -o pipefail
-          cargo run --release -p sealed-host -- ${{ inputs.mode || 'cycles' }} "$RUNNER_TEMP/stop8/netlist.json" 2>&1 | tee "$RUNNER_TEMP/run.log"
+          mode=$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/spikes/sealed-proof/RUN_MODE")
+          echo "mode=$mode"
+          cargo run --release -p sealed-host -- "$mode" "$RUNNER_TEMP/stop8/netlist.json" 2>&1 | tee "$RUNNER_TEMP/run.log"
           grep -q "ALL CASES AS EXPECTED" "$RUNNER_TEMP/run.log"
 
       - name: Buyer-side recomputation matches the journal
