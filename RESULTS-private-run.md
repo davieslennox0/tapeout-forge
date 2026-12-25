@@ -2,7 +2,7 @@
 
 Test circuits only. No mainnet or testnet transaction, no deployment, no publish. The contract ran only in a local EVM forked from X Layer (chain 196) with `forge test --fork-url https://rpc.xlayer.tech`; that fork reads state and sends nothing.
 
-Green run: GitHub Actions run 51827769305 (`private-run spike`, branch `spike/private-run`). Artifact `private-run-out` (summary.json, run.log, forge.log, sizes.log, per-size timing files).
+Round 1 green run: GitHub Actions run 51827769305 (`private-run spike`, branch `spike/private-run`). Artifact `private-run-out` (summary.json, run.log, forge.log, sizes.log, per-size timing files).
 
 ## What is proved
 
@@ -54,7 +54,7 @@ On-chain (forge, 9 tests, all passed on the fork):
 - `test_wrong_chain_rejected`: the same proof on another chain id is rejected (binding).
 - `test_tampered_proof_rejected`: one flipped byte in the proof is rejected.
 
-Not tested: binding to the contract address. It is implemented (public input 6) but no test deploys to a second address and checks rejection.
+Contract-address binding: now tested (round 2, below).
 
 ## What an observer still learns
 
@@ -80,9 +80,83 @@ Not tested: binding to the contract address. It is implemented (public input 6) 
 
 The salts and netlists are random per run, so the commitment values differ between runs. The image identity here is the bb verification key (`out/vk/vk`), not a RISC Zero image ID.
 
+## Round 2: lock, challenge flow, real chips, GateWars (green run 51830562999)
+
+### Lock and challenge (contracts/PrivateTap.sol)
+
+- `register(commit, nIn, nOut)`: the caller becomes the owner; the block number is stored. A commitment can be registered once. nIn is limited to 1-16 and nOut to 1-8.
+- `postInput(x)`: anyone can post a challenge input (x < 2^16, once per x). The block number is stored.
+- `submit(...)` checks, in order: the commitment is registered; the caller is its owner; nIn and nOut match the registration; x was posted; the commitment was registered strictly before x was posted; the submission is within DEADLINE = 50 blocks of the posting; the nonce is unused; then the proof is verified against the 9 public inputs.
+- Design note: the challenge is keyed by x, not by commitment. Anyone can post an x that a registered commitment then has to answer, and an x posted before a registration cannot be used by that commitment. Each x can be posted once, so the first poster of a given x "claims" it.
+
+Tests (15, all passing on the fork):
+
+| Test | Result |
+|---|---|
+| Unregistered commitment | rejected (`unregistered`) |
+| Someone else's commitment | rejected (`not owner`) |
+| Commitment registered after the input was posted | rejected (`registered after input`) |
+| Late answer (past 50 blocks) | rejected (`late`) |
+| Answer to a different input | rejected (`no challenge`) |
+| Shape mismatch (nIn + 1) | rejected (`shape mismatch`) |
+| Replay (same caller, same nonce) | rejected (`replay`) |
+| Wrong output, wrong nonce, wrong chain, tampered proof | rejected by the verifier |
+| Valid g16 proof sent to a second PrivateTap address (0x2A2) | rejected by the verifier |
+| Honest accept, g16 / g64 / g128 | accepted |
+
+- For wrong statements, the verifier reverts with `SumcheckFailed()` rather than returning `false`. The four tests that check these cases therefore match any revert, not the message `bad proof`.
+- The accept path now includes register and post. Its gas is about 2.67 M including the transaction overhead (forge test gas). The `submit` gasleft delta is 2,519,723 to 2,519,915, which excludes intrinsic gas.
+
+### Real X Layer chips (tools/fetch_chips.py, tools/run_chips.py)
+
+- Source: 200-circuit sample from `spikes/sealed-proof/product-scope/chain200.json`. 120 were eligible (combinational: no LATCH or REF; 1-16 inputs; 1-8 outputs; 1-128 gates). 10 were picked with `random.Random(20261226)`.
+- Read with `eth_call` only from https://rpc.xlayer.tech: `circuitInfo`, `netlist` and `eval(uint256,bytes)`. The three inputs per chip were chosen at random by the same seeded generator.
+- For each chip: a Python simulation of the netlist must equal the processor's `eval()` output on all three inputs; the circuit must accept the processor's output; a flipped output must be rejected; and the proof must verify.
+
+| Processor | id | nIn | nOut | gates | processor outputs (3 inputs) | matches |
+|---|---|---|---|---|---|---|
+| 0x87bf...f9a6 | 4193 | 4 | 4 | 20 | 10, 3, 5 | yes |
+| 0x87bf...f9a6 | 1155 | 10 | 5 | 60 | 20, 5, 16 | yes |
+| 0x75e0...e6e3 | 1 | 3 | 2 | 9 | 3, 2, 3 | yes |
+| 0x87bf...f9a6 | 1124 | 2 | 1 | 5 | 1, 1, 1 | yes |
+| 0x6091...05d6 | 58 | 2 | 1 | 3 | 1, 1, 1 | yes |
+| 0x87bf...f9a6 | 326 | 8 | 8 | 88 | 159, 92, 68 | yes |
+| 0xb78f...5a00 | 7 | 8 | 4 | 51 | 13, 14, 14 | yes |
+| 0xca6f...7340 | 1 | 3 | 2 | 9 | 1, 1, 2 | yes |
+| 0x69f6...62ca | 1147 | 2 | 1 | 20 | 1, 1, 1 | yes |
+| 0x4783...b7d386 | 5 | 4 | 7 | 93 | 7, 102, 127 | yes |
+
+- All 30 input checks match, and all 30 flipped outputs are rejected. The 30 proofs verify.
+- Limit: three inputs per chip, not exhaustive. A match on three inputs shows the circuit computes what the processor computes on those inputs; it is not a full equivalence check.
+
+### Repeat proving (10 chips × 10 proofs of the first input)
+
+- 100 proofs, each verified: min 0.311 s, median 0.315 s, max 0.409 s (the max is a single outlier; the next-largest is 0.322 s).
+- Per-chip medians are all between 0.312 s and 0.318 s. Proof size is 8,000 bytes for every chip. The circuit is the same for all chips, so the times do not depend on the chip.
+
+### GateWars (read-only; nothing changed or sent)
+
+Source: `/root/ryu/gatewars` (README.md, contracts/Arena.sol, contracts/CircuitRegistry.sol).
+
+- **Today's strategy shape:** a 6-input, 1-output combinational circuit. The inputs are the last three moves of each player (bit0 = own move t-1, bit3 = opponent move t-1). Output 1 means cooperate. Records are NAND only (LATCH and REF rejected). At most 88 gates. The history starts all-cooperate.
+- **How it runs:** `CircuitRegistry.submitCircuit` evaluates the circuit on all 64 inputs and stores the result as a `uint64` table. Matches (20 rounds) read that table. `CircuitSubmitted` emits the table, and `MatchPlayed` emits both players' moves.
+- **Would it fit this circuit?** Yes. 6 inputs ≤ 16, 1 output ≤ 8, 88 gates ≤ 128.
+- **Could one proof cover a whole match without revealing each move?** It can be built, but it would not hide much:
+  - The strategy's whole function is already public as the 64-bit table, emitted at submission. Any observer can compute every move from it, so hiding the gate netlist does not hide the strategy.
+  - Each move is already public in `MatchPlayed`.
+  - A match proof would need 40 evaluations plus the history update, which means a much larger circuit. I did not build or time it. My estimate, unmeasured: a prove time several times the 0.3 s single-evaluation figure, and a proof of about the same size, because UltraHonk proofs grow slowly with circuit size.
+  - To hide moves, the game's design would have to change (for example, moves committed and revealed at settlement, with only the score public). That is a product change, not a circuit change.
+- **Gas and cost on BSC (estimate):**
+  - Verify: about 2.67 M gas, the same EVM work as on X Layer. Not run on BSC; BSC's EVM version support for this verifier (Cancun opcodes) is unchecked.
+  - BSC gas price (eth_gasPrice, read-only): 0.05 gwei.
+  - BNB/USD (Chainlink `0x0567F...`, read-only): $465.60.
+  - Cost: 2.67 M × 0.05 gwei = 0.0001335 BNB ≈ $0.062 per verification, plus the game's own gas.
+
 ## Not done
 
 - No mainnet or testnet transaction, no deployment.
-- Only one run, no variance measurement.
-- No end-to-end test with a real TapeOut chip netlist. The test netlists are random NAND circuits (test circuits only).
+- Only one run per size and one run of the chip set, apart from the 100 repeat proofs.
+- The 10 real chips were checked on 3 inputs each, not exhaustively.
+- No match-level proof for GateWars was built.
+- BSC verification was not run; the BSC figure is an estimate.
 - No review of the Shroud code beyond the parts used here.
