@@ -30,29 +30,16 @@ jobs:
           export PATH="$HOME/.risc0/bin:$PATH"
           rzup install
 
-      - name: Pin risc0 crates to the installed toolchain version
+      - name: Pin risc0 crates
         working-directory: spikes/sealed-proof
         run: |
           export PATH="$HOME/.risc0/bin:$PATH"
-          # The toolchain installed by rzup must match the crate versions exactly.
-          ver=$(cargo risczero --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
-          echo "installed cargo-risczero version: $ver"
-          for c in risc0-zkvm risc0-build; do
-            curl -fsSL -H 'User-Agent: sealed-proof-spike' "https://crates.io/api/v1/crates/$c/versions" \
-              | python3 -c "import json,sys;v=[x['num'] for x in json.load(sys.stdin)['versions']];print('$c has $ver:', '$ver' in v)"
-          done
-          find . -name Cargo.toml -exec sed -i "s/__RZV__/$ver/g" {} +
+          # zkvm must match the installed toolchain; build uses the latest stable on crates.io (as the template does).
+          zkvm=$(cargo risczero --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+          build=$(curl -fsSL -H 'User-Agent: sealed-proof-spike' https://crates.io/api/v1/crates/risc0-build | python3 -c 'import json,sys;print(json.load(sys.stdin)["crate"]["max_stable_version"])')
+          echo "risc0-zkvm=$zkvm risc0-build=$build"
+          find . -name Cargo.toml -exec sed -i "s/__RZV__/$zkvm/g; s/__RZB__/$build/g" {} +
           grep -rn "risc0-" --include=Cargo.toml . | head
-
-      - name: Diagnostic - template from installed cargo-risczero
-        run: |
-          export PATH="$HOME/.risc0/bin:$PATH"
-          cd "$RUNNER_TEMP"
-          cargo risczero new tpl >/dev/null 2>&1 || cargo risczero new tpl 2>&1 | tail -5
-          echo "--- template files:"; find tpl -type f | grep -v target | head -30
-          echo "--- risc0 pins:"; grep -rn "risc0" tpl --include=Cargo.toml || true
-          for f in tpl/Cargo.toml tpl/methods/Cargo.toml tpl/methods/guest/Cargo.toml tpl/host/Cargo.toml tpl/rust-toolchain.toml tpl/methods/src/lib.rs; do echo "===== $f"; cat "$f"; done
-          exit 1
 
       - name: Build and run proof cases
         working-directory: spikes/sealed-proof
