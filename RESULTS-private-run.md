@@ -196,7 +196,7 @@ Tests (20, all passing on the fork). Kept from round 2: the honest accepts for 1
 - Repeat proving on the new runner (round 3 run): 100 proofs, min 0.365 s, median 0.369 s, max 0.501 s. Round 2 gave 0.311 / 0.315 / 0.409 s. The gap is run-to-run runner variance; the circuit did not change.
 - Griefing is limited to gas: anyone can ask, and the asker pays for each ask. An ask cannot block other asks, and it cannot make a commitment unanswerable.
 
-## Round 4: fixes after the AI security review
+## Round 4: fixes after the AI security review (green run 51841264857)
 
 `audit/AUDIT.md` holds the review and the status of each finding. It is an AI review, not a professional audit.
 

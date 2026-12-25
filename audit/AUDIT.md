@@ -125,7 +125,7 @@ Each mutant breaks one thing. "Project" is the project's own checks; "audit" is 
 
 ### After the fixes
 
-**Contract: 72 mutants of the new `PrivateTap.sol`. None survives both suites.** Survive the project's tests, caught by the audit's (18):
+**Contract: 72 mutants of the new `PrivateTap.sol`. None survives both suites.** Survive the project's tests, caught by the audit's (19):
 - `register`: nIn = 0, nIn > 16, nOut = 0 or nOut > 8 allowed; whole shape check removed; nOut limit 7 (6).
 - `ask`: wrong asker stored (1).
 - `submit`: unknown-id check removed, y bound removed, y bound off by one, verifier's `false` ignored, contract address fixed, caller fixed (6).
