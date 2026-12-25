@@ -108,3 +108,5 @@ Same inputs, new salt, same image ID (55f60b229cbee9e7056fe3bef39731438ebb3b963f
 ## Note: image ID change (old ID recorded above)
 
 The proofs and receipts above were made with the OLD image ID `55f60b229cbee9e7056fe3bef39731438ebb3b963f7c2a4a397f673eb05c9d6e`. A later fix (capacity bounded by the bytes remaining in `lrat::check`) changes the guest, so the image ID changes. The proofs were not regenerated. The new ID is recorded below from an executor-only run.
+
+New image ID (after the allocation fix, from executor-only run 51807529101): 43960c662fedbf82a6cc752a49d74b2cb0759d3f0910c1bce0d40d52ed6c17af. Cycles for this build: 936,214. No proof was run for this ID.
