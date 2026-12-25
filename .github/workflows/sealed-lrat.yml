@@ -68,7 +68,8 @@ jobs:
           set -o pipefail
           mode=$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/spikes/sealed-proof/RUN_MODE")
           echo "mode=$mode"
-          cargo run --release -p sealed-host -- "$mode" "$RUNNER_TEMP/stop8/netlist.json" 2>&1 | tee "$RUNNER_TEMP/run.log"
+          /usr/bin/time -v cargo run --release -p sealed-host -- "$mode" "$RUNNER_TEMP/stop8/netlist.json" 2>&1 | tee "$RUNNER_TEMP/run.log"
+          grep "Maximum resident\|Elapsed" "$RUNNER_TEMP/run.log" || true
           grep -q "ALL CASES AS EXPECTED" "$RUNNER_TEMP/run.log"
 
       - name: Buyer-side recomputation matches the journal
