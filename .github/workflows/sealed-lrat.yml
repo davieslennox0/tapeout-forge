@@ -56,6 +56,10 @@ jobs:
           rm -f stop8.json stop8_bad.json stop8.circom stop8_bad.circom
           ls -la
 
+      - name: Unit tests (commitments, rule hash, maj3 check)
+        working-directory: spikes/sealed-proof
+        run: cargo test -p sealed-common --release 2>&1 | tail -15
+
       - name: Prove (SAT + LRAT checked in the zkVM)
         working-directory: spikes/sealed-proof
         run: |
@@ -66,11 +70,22 @@ jobs:
           grep "Maximum resident" "$RUNNER_TEMP/run.log" || true
           grep -q "ALL CASES AS EXPECTED" "$RUNNER_TEMP/run.log"
 
+      - name: Buyer-side recomputation matches the journal
+        run: |
+          D="$RUNNER_TEMP/stop8"
+          python3 spikes/sealed-proof/tools/recompute.py "$D/netlist.json" "$D/salt.hex" > "$RUNNER_TEMP/recompute.txt"
+          rh=$(awk '/^rule_hash/{print $2}' "$RUNNER_TEMP/recompute.txt")
+          cc=$(awk '/^circuit_commit/{print $2}' "$RUNNER_TEMP/recompute.txt")
+          echo "recomputed rule_hash=$rh circuit_commit=$cc"
+          grep "^RESULT stop8_correct" "$RUNNER_TEMP/run.log" | grep -q "rule_hash=$rh"
+          grep "^RESULT stop8_correct" "$RUNNER_TEMP/run.log" | grep -q "circuit_commit=$cc"
+          echo "journal matches recomputation"
+
       - name: Summary
         if: always()
         run: |
           {
             echo "## sealed-lrat stop8 (18 inputs, 51 gates)"
-            grep -E "^RESULT|^solver|^netlist|^lrat|ALL CASES" "$RUNNER_TEMP/run.log" || echo "no output"
+            grep -E "^RESULT|^solver|^netlist|^lrat|^COMMIT|ALL CASES" "$RUNNER_TEMP/run.log" || echo "no output"
             grep "Maximum resident\|Elapsed" "$RUNNER_TEMP/run.log" || true
           } >> "$GITHUB_STEP_SUMMARY"
