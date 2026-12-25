@@ -29,6 +29,8 @@ jobs:
         run: |
           curl -fL --retry 5 --retry-delay 15 --retry-all-errors https://raw.githubusercontent.com/AztecProtocol/aztec-packages/refs/heads/next/barretenberg/bbup/install | bash
           "$HOME/.bb/bbup" -v 5.3.0
+          ls -la "$HOME/.bb" "$HOME/.bb/bin" 2>/dev/null || true
+          echo "$HOME/.bb" >> "$GITHUB_PATH"
           echo "$HOME/.bb/bin" >> "$GITHUB_PATH"
 
       - uses: foundry-rs/foundry-toolchain@v1
