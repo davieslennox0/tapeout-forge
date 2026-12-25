@@ -109,7 +109,7 @@ def main():
         write_toml(CIRC / "commit" / "Prover_c.toml",
                    {"gates": [str(w) for w in words], "g": str(g), "salt": str(salt),
                     "n_in": str(n_in), "n_out": str(n_out)})
-        p, dt, _ = run(["nargo", "execute", "-p", "commit", "--prover-name", "Prover_c", "--witness-name", "commit_c"], CIRC)
+        p, dt, _ = run(["nargo", "execute", "-p", "commit", "--prover-name", "Prover_c", "commit_c"], CIRC)
         assert p.returncode == 0, p.stderr[-2000:]
         m = re.findall(r"0x[0-9a-fA-F]+|\b\d{20,}\b", p.stdout)
         commit = int(m[-1], 0)
@@ -121,7 +121,7 @@ def main():
                        {"gates": [str(w) for w in gw], "g": str(gg), "salt": str(s), "commit": str(c),
                         "n_in": str(ni), "n_out": str(no), "x": str(xx), "y": str(yy),
                         "binding": [str(b) for b in bind]})
-            return ["nargo", "execute", "-p", "private_tap", "--prover-name", f"Prover_{tag}", "--witness-name", tag]
+            return ["nargo", "execute", "-p", "private_tap", "--prover-name", f"Prover_{tag}", tag]
 
         # 2. honest witness
         p, dt, _ = run(priv_toml(f"{name}_good"), CIRC, timed=None)

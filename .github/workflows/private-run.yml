@@ -35,11 +35,16 @@ jobs:
 
       - uses: foundry-rs/foundry-toolchain@v1
 
-      - name: Versions
+      - name: Versions and command help (for the record)
         run: |
           nargo --version
           bb --version
           forge --version
+          nargo execute --help | head -30
+          bb prove --help | head -40
+          bb verify --help | head -30
+          bb write_vk --help | head -30
+          bb write_solidity_verifier --help | head -20
 
       - name: Build, prove and verify (honest cases and rejection cases)
         run: bash scripts/run.sh
