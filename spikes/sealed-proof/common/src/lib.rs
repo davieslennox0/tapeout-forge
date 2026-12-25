@@ -1,8 +1,6 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-pub mod legacy;
-pub mod legacy_miter;
 pub mod lrat;
 pub mod miter;
 
@@ -17,13 +15,11 @@ pub struct Netlist {
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Input {
-    /// 0, 1: legacy measurement paths (see legacy.rs). 2: pair check (the real design).
-    pub mode: u8,
     /// Private netlist (the one being proved).
     pub private: Netlist,
     /// Public reference netlist.
     pub public: Netlist,
-    /// LRAT proof for the pair miter (mode 2) or legacy miter (modes 0, 1).
+    /// Binary LRAT proof for the pair miter (see lrat.rs).
     pub lrat: Vec<u8>,
     /// Private random salt for the circuit commitment.
     pub salt: [u8; 32],
@@ -100,8 +96,7 @@ pub fn check_pair(private: &Netlist, public: &Netlist, lrat_bytes: &[u8], salt: 
         return Err(format!("input count mismatch: private {} vs public {}", private.n_inputs, public.n_inputs));
     }
     let cnf = miter::pair_miter(private, public)?;
-    let proof = std::str::from_utf8(lrat_bytes).map_err(|_| "proof is not UTF-8".to_string())?;
-    lrat::check(&cnf, proof)?;
+    lrat::check(&cnf, lrat_bytes)?;
     Ok(Journal {
         public_hash: public_hash(public)?,
         public_gates: public.gates.len() as u32,
