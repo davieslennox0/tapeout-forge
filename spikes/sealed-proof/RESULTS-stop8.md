@@ -93,3 +93,13 @@ Steps to reproduce the image ID: from the repo root, run the sealed-lrat workflo
 - 3.1.0 (10 Nov 2026, per news reports quoting the release): fixes a critical proof-forgery bug in Groth16 receipts, affecting risc0-zkvm below 3.1.0 (also risc0-groth16 below 3.0.6). Since this build uses 3.2.0, it is above that fix. I could not access the official 3.1.0 or 3.2.0 release notes, so these details come from news write-ups.
 - Earlier advisories (all fixed in 3.2.0): CVE-2025-61588 (sys_read memory safety; fixed in 3.0.3), CVE-2025-54873 (division underconstrained; fixed in 3.0.0), CVE-2025-52484 (rv32im missing constraint; fixed in 2.1.0).
 - Check the official GitHub advisories and release notes before relying on this.
+
+## Repeat proof run (run 51804281940): memory and timing
+
+Same inputs, new salt, same image ID (55f60b229cbee9e7056fe3bef39731438ebb3b963f7c2a4a397f673eb05c9d6e).
+- Succinct: 442.8 s (first run 401.6 s). Receipt 223,770 bytes. Verify 0.012 s.
+- Groth16 wrap: 186.6 s (first run 177.6 s). Receipt 1,041 bytes. Verified on the runner.
+- Whole job wall clock: 12 min 24 s (inside the 75 min limit).
+- Peak memory: 9.63 GB resident (`/usr/bin/time -v`, whole process tree).
+- Cycles: 939,649. Earlier succinct run: 6.83M cycles took 6,449 s. The 7.3x cycle reduction gave about 15x shorter succinct time. Two runs at the new size only, so treat the ratio as indicative.
+- The public circuit is padded with 45 dead gates (96 gates); the hidden circuit is the real 51 gates. No real size saving is shown.
