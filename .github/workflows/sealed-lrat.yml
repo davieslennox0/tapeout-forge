@@ -1,4 +1,4 @@
-name: sealed-lrat spike (stop8, LRAT in RISC Zero)
+name: sealed-lrat spike (pair check, cycle counts)
 
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
 jobs:
   stop8:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -56,36 +56,34 @@ jobs:
           rm -f stop8.json stop8_bad.json stop8.circom stop8_bad.circom
           ls -la
 
-      - name: Unit tests (commitments, rule hash, maj3 check)
+      - name: Unit tests
         working-directory: spikes/sealed-proof
         run: cargo test -p sealed-common --release 2>&1 | tail -15
 
-      - name: Prove (SAT + LRAT checked in the zkVM)
+      - name: Cycle counts and rejection tests (executor only, no proof)
         working-directory: spikes/sealed-proof
         run: |
           export PATH="$HOME/.risc0/bin:$PATH"
           unset RISC0_DEV_MODE
           set -o pipefail
-          /usr/bin/time -v cargo run --release -p sealed-host -- stop8 "$RUNNER_TEMP/stop8/netlist.json" 2>&1 | tee "$RUNNER_TEMP/run.log"
-          grep "Maximum resident" "$RUNNER_TEMP/run.log" || true
+          cargo run --release -p sealed-host -- cycles "$RUNNER_TEMP/stop8/netlist.json" 2>&1 | tee "$RUNNER_TEMP/run.log"
           grep -q "ALL CASES AS EXPECTED" "$RUNNER_TEMP/run.log"
 
       - name: Buyer-side recomputation matches the journal
         run: |
           D="$RUNNER_TEMP/stop8"
-          python3 spikes/sealed-proof/tools/recompute.py "$D/netlist.json" "$D/salt.hex" > "$RUNNER_TEMP/recompute.txt"
-          rh=$(awk '/^rule_hash/{print $2}' "$RUNNER_TEMP/recompute.txt")
+          python3 spikes/sealed-proof/tools/recompute.py "$D/netlist.json" "$D/public.json" "$D/salt.hex" > "$RUNNER_TEMP/recompute.txt"
+          ph=$(awk '/^public_hash/{print $2}' "$RUNNER_TEMP/recompute.txt")
           cc=$(awk '/^circuit_commit/{print $2}' "$RUNNER_TEMP/recompute.txt")
-          echo "recomputed rule_hash=$rh circuit_commit=$cc"
-          grep "^RESULT stop8_correct" "$RUNNER_TEMP/run.log" | grep -q "rule_hash=$rh"
-          grep "^RESULT stop8_correct" "$RUNNER_TEMP/run.log" | grep -q "circuit_commit=$cc"
-          echo "journal matches recomputation"
+          grep "^JOURNAL new_pair_check" "$RUNNER_TEMP/run.log" | grep -q "public_hash=$ph"
+          grep "^JOURNAL new_pair_check" "$RUNNER_TEMP/run.log" | grep -q "circuit_commit=$cc"
+          echo "journal matches recomputation: public_hash=$ph circuit_commit=$cc"
 
       - name: Summary
         if: always()
         run: |
           {
             echo "## sealed-lrat stop8 (18 inputs, 51 gates)"
-            grep -E "^RESULT|^solver|^netlist|^lrat|^COMMIT|ALL CASES" "$RUNNER_TEMP/run.log" || echo "no output"
+            grep -E "^CYCLES|^JOURNAL|^REJECT|^solver|^private|^IMAGE_ID|ALL CASES" "$RUNNER_TEMP/run.log" || echo "no output"
             grep "Maximum resident\|Elapsed" "$RUNNER_TEMP/run.log" || true
           } >> "$GITHUB_STEP_SUMMARY"

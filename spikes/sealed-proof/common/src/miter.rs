@@ -1,6 +1,6 @@
-//! Miter CNF for an 18-input stop rule. Shared by host and guest, so the guest
-//! rebuilds the CNF from the private netlist itself and never trusts a host CNF.
-use crate::Netlist;
+//! Miter CNF for private netlist vs public netlist. Shared by host and guest, so the guest
+//! rebuilds the CNF from its own inputs and never trusts a host-supplied CNF.
+use crate::{check_shape, Netlist};
 
 pub struct Cnf {
     pub nvars: usize,
@@ -12,64 +12,39 @@ struct Enc {
     cl: Vec<Vec<i32>>,
 }
 
-impl Enc {
-    fn new_var(&mut self) -> i32 {
-        self.nv += 1;
-        self.nv as i32
-    }
-    fn and(&mut self, x: i32, y: i32) -> i32 {
-        let v = self.new_var();
-        self.cl.extend([vec![-v, x], vec![-v, y], vec![v, -x, -y]]);
-        v
-    }
-    fn or(&mut self, x: i32, y: i32) -> i32 {
-        let v = self.new_var();
-        self.cl.extend([vec![-x, v], vec![-y, v], vec![-v, x, y]]);
-        v
-    }
-}
-
-/// Netlist signal s >= 2 is variable s-1. Inputs are signals 2..2+n_inputs.
-/// Miter asserts output != rule, so the CNF is UNSAT iff the netlist equals the rule.
-pub fn stop8_miter(nl: &Netlist) -> Result<Cnf, String> {
-    let ni = nl.n_inputs as usize;
-    if ni != 18 {
-        return Err("stop8 rule has 18 inputs".into());
-    }
-    let g = nl.gates.len();
-    let total = 2 + ni + g; // signals 0..total
-    let mut e = Enc { nv: ni + g, cl: Vec::new() };
-    let lit = |s: usize| -> Result<i32, String> {
-        if s < 2 || s >= total {
-            return Err(format!("signal {s} out of range or a constant"));
+/// Variable layout: inputs are vars 1..=n (shared by both netlists); the private gates come
+/// next, then the public gates. Signal s >= 2+n in a netlist with gate offset `off` is var
+/// (s - 1) + off.
+fn encode(e: &mut Enc, nl: &Netlist, off: usize) -> Result<i32, String> {
+    check_shape(nl)?;
+    let n = nl.n_inputs as usize;
+    let lit = |s: usize| -> i32 {
+        if s < 2 + n {
+            s as i32 - 1
+        } else {
+            (s - 1 + off) as i32
         }
-        Ok(s as i32 - 1)
     };
-    for (i, &(p, q)) in nl.gates.iter().enumerate() {
-        let (p, q) = (p as usize, q as usize);
-        if p >= 2 + ni + i || q >= 2 + ni + i {
-            return Err(format!("gate {i} references a later signal"));
-        }
-        let o = lit(2 + ni + i)?;
-        let (x, y) = (lit(p)?, lit(q)?);
+    for (i, &(a, b)) in nl.gates.iter().enumerate() {
+        let o = lit(2 + n + i);
+        let (x, y) = (lit(a as usize), lit(b as usize));
         e.cl.extend([vec![-o, -x, -y], vec![o, x], vec![o, y]]);
     }
-    let out = lit(nl.output as usize)?;
-    // Rule (stop8-v1): a = bits 0..8 of input, b = bits 8..16, flags at bits 16 and 17.
-    let a: Vec<i32> = (0..8).map(|i| lit(2 + i)).collect::<Result<_, _>>()?;
-    let b: Vec<i32> = (0..8).map(|i| lit(2 + 8 + i)).collect::<Result<_, _>>()?;
-    let f16 = lit(2 + 16)?;
-    let f17 = lit(2 + 17)?;
-    let mut lt = e.and(-a[0], b[0]);
-    for i in 1..8 {
-        let differs = e.and(-a[i], b[i]);
-        let keep = e.or(-a[i], b[i]);
-        let carry = e.and(keep, lt);
-        lt = e.or(differs, carry);
+    Ok(lit(nl.output as usize))
+}
+
+/// Miter asserting that the two outputs differ. UNSAT iff the netlists compute the same function.
+pub fn pair_miter(private: &Netlist, public: &Netlist) -> Result<Cnf, String> {
+    if private.n_inputs != public.n_inputs {
+        return Err("input count mismatch".into());
     }
-    let t = e.or(lt, f16);
-    let rule = e.or(t, f17);
-    e.cl.extend([vec![out, rule], vec![-out, -rule]]);
+    let n = private.n_inputs as usize;
+    let gp = private.gates.len();
+    let gq = public.gates.len();
+    let mut e = Enc { nv: n + gp + gq, cl: Vec::new() };
+    let op = encode(&mut e, private, 0)?;
+    let oq = encode(&mut e, public, gp)?;
+    e.cl.extend([vec![op, oq], vec![-op, -oq]]);
     Ok(Cnf { nvars: e.nv, clauses: e.cl })
 }
 
@@ -83,4 +58,27 @@ pub fn to_dimacs(c: &Cnf) -> String {
         s.push_str("0\n");
     }
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn maj6() -> Netlist {
+        Netlist { n_inputs: 3, gates: vec![(2, 3), (3, 4), (5, 6), (2, 4), (7, 7), (9, 8)], output: 10 }
+    }
+    #[test]
+    fn pair_miter_has_expected_size() {
+        let p = maj6();
+        let cnf = pair_miter(&p, &p).unwrap();
+        // 3 inputs + 6 + 6 gate vars
+        assert_eq!(cnf.nvars, 3 + 6 + 6);
+        assert_eq!(cnf.clauses.len(), 6 * 3 + 6 * 3 + 2);
+    }
+    #[test]
+    fn pair_miter_rejects_input_mismatch() {
+        let p = maj6();
+        let mut q = maj6();
+        q.n_inputs = 2;
+        assert!(pair_miter(&p, &q).is_err());
+    }
 }
