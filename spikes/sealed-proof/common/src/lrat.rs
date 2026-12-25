@@ -80,7 +80,8 @@ pub fn check(cnf: &Cnf, bin: &[u8]) -> Result<(), String> {
             return Err(format!("record {rec}: id {id} is not the next id"));
         }
         let nl = read_u32(bin, &mut pos)? as usize;
-        let mut lits: Vec<i32> = Vec::with_capacity(nl);
+        // Capacity is bounded by the bytes actually left, so a malformed count cannot force a huge allocation.
+        let mut lits: Vec<i32> = Vec::with_capacity(nl.min((bin.len() - pos) / 4));
         for _ in 0..nl {
             let v = read_i32(bin, &mut pos)?;
             if v == 0 || v.unsigned_abs() as usize > cnf.nvars {
@@ -89,7 +90,7 @@ pub fn check(cnf: &Cnf, bin: &[u8]) -> Result<(), String> {
             lits.push(v);
         }
         let nh = read_u32(bin, &mut pos)? as usize;
-        let mut hints: Vec<usize> = Vec::with_capacity(nh);
+        let mut hints: Vec<usize> = Vec::with_capacity(nh.min((bin.len() - pos) / 4));
         for _ in 0..nh {
             hints.push(read_u32(bin, &mut pos)? as usize);
         }
@@ -179,6 +180,20 @@ mod tests {
         let cnf = Cnf { nvars: 1, clauses: vec![vec![1], vec![-1]] };
         let bin = encode_text("5 0 1 2 0\n").unwrap();
         assert!(check(&cnf, &bin).is_err());
+    }
+
+    #[test]
+    fn huge_counts_return_err_not_abort() {
+        let cnf = Cnf { nvars: 1, clauses: vec![vec![1], vec![-1]] };
+        // Record id 3 with nlits = u32::MAX and no data after it.
+        let mut huge_lits = 3u32.to_le_bytes().to_vec();
+        huge_lits.extend_from_slice(&u32::MAX.to_le_bytes());
+        assert!(check(&cnf, &huge_lits).is_err());
+        // Record id 3 with no literals, nhints = u32::MAX and no data after it.
+        let mut huge_hints = 3u32.to_le_bytes().to_vec();
+        huge_hints.extend_from_slice(&0u32.to_le_bytes());
+        huge_hints.extend_from_slice(&u32::MAX.to_le_bytes());
+        assert!(check(&cnf, &huge_hints).is_err());
     }
 
     #[test]

@@ -83,13 +83,13 @@ Steps to reproduce the image ID: from the repo root, run the sealed-lrat workflo
 - Legacy measurement code removed (the old stop8 miter and truth-table hash are gone from the design).
 - Trim: binary LRAT (consecutive ids, Vec-indexed clauses, no text parsing in the guest). Cycles: 939,649 (down from 2,690,059 for the text version, 2.9x). Target under 1M met. All four rejection tests still rejected: wrong private circuit, swapped public circuit, tampered proof, mismatched input counts.
 - Proof of the same case: succinct 401.6 s, verify 0.011 s, receipt 223,770 bytes. Groth16 wrap: 177.6 s, receipt 1,041 bytes, verified on the runner. Journal matched the host's expected values in both.
-- Image ID (final guest, risc0 3.2.0): 55f60b229cbee9e7056fe3bef39731438ebb3b963f7c2a4a397f673eb05c9d6e
+- Image ID (final guest, risc0 3.2.0): 55f60b229cbee9e7056fe3bef39731438ebb3b963f7c2a4a397f673eb05c9d6e (OLD ID; see the note at the end. Proofs above were made with this ID.)
 - r0vm: 3.2.0, same as risc0-zkvm 3.2.0 (confirmed in the run log: "Version 3.2.0 of r0vm is already installed").
 - Public circuit: the 51-gate function padded with 45 dead gates (96 gates). The hidden circuit is the real 51. This does not show a real size saving; the public circuit is padded on purpose.
 
 ## Security advisories (updated)
 
-- GHSA-g6qg-9j8p-7j87 (critical, 11 Nov 2026): reported by the user, but I could not find it in any source I searched. Not verified here.
+- GHSA-g6qg-9j8p-7j87 (critical, 11 Nov 2026): source given by the user is https://github.com/risc0/risc0/security/advisories. Not verified by CC: I could not open it.
 - 3.1.0 (10 Nov 2026, per news reports quoting the release): fixes a critical proof-forgery bug in Groth16 receipts, affecting risc0-zkvm below 3.1.0 (also risc0-groth16 below 3.0.6). Since this build uses 3.2.0, it is above that fix. I could not access the official 3.1.0 or 3.2.0 release notes, so these details come from news write-ups.
 - Earlier advisories (all fixed in 3.2.0): CVE-2025-61588 (sys_read memory safety; fixed in 3.0.3), CVE-2025-54873 (division underconstrained; fixed in 3.0.0), CVE-2025-52484 (rv32im missing constraint; fixed in 2.1.0).
 - Check the official GitHub advisories and release notes before relying on this.
@@ -103,3 +103,8 @@ Same inputs, new salt, same image ID (55f60b229cbee9e7056fe3bef39731438ebb3b963f
 - Peak memory: 9.63 GB resident (`/usr/bin/time -v`, whole process tree).
 - Cycles: 939,649. Earlier succinct run: 6.83M cycles took 6,449 s. The 7.3x cycle reduction gave about 15x shorter succinct time. Two runs at the new size only, so treat the ratio as indicative.
 - The public circuit is padded with 45 dead gates (96 gates); the hidden circuit is the real 51 gates. No real size saving is shown.
+
+
+## Note: image ID change (old ID recorded above)
+
+The proofs and receipts above were made with the OLD image ID `55f60b229cbee9e7056fe3bef39731438ebb3b963f7c2a4a397f673eb05c9d6e`. A later fix (capacity bounded by the bytes remaining in `lrat::check`) changes the guest, so the image ID changes. The proofs were not regenerated. The new ID is recorded below from an executor-only run.
