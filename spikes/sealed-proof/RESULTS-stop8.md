@@ -19,7 +19,7 @@ Yes, on a free runner, for this test circuit: the 18-input, 51-gate stop rule wa
 - Wrong netlist given to the solver: SAT, so no LRAT proof exists. No receipt.
 
 ## What leaks
-- Public journal: rule hash (of "stop8-v1"), input count (18), gate count (51), equivalent flag.
+- Public journal (first version): rule hash of the stop8 truth table, input count (18), gate count (51), equivalent flag. Superseded by the pair-check journal below.
 - Not in the journal: gate wiring, the CNF, the LRAT proof.
 - Not uploaded: the netlist, the CNF and the LRAT proof stay on the runner. The public log shows counts, timings and memory only.
 - Not verified here: whether the STARK receipt hides the private input. RISC Zero's composite receipt may not be zero-knowledge. Treat the netlist as possibly recoverable from the receipt until that is checked.
@@ -44,7 +44,7 @@ Test circuits only. Whole job 1 h 54 min (inside the 2 h limit).
 - circuit_commit = SHA-256("sealed-circuit/v1" || n_inputs || output || gate count || gate pairs || 32-byte random salt). The salt is private and is never printed or uploaded. Checks: a different salt gives a different commitment, and so does a different netlist (both true in run).
 - Succinct receipt (correct case): proving 6,449 s (about 107 min). Verify 0.017 s. Receipt 223,762 bytes. Peak memory 9.6 GB (whole process, from `/usr/bin/time`; the in-process VmHWM value is not meaningful because the prover runs as a child).
 - Groth16 wrap (`compress`, Docker): 281 s. Verify 0.005 s on the runner. Receipt 1,033 bytes. Completed, did not run out of memory.
-- Composite run for comparison (earlier, same circuit): 967 s, receipt 563 KB. Succinct took about 6.7x longer on this runner.
+- Composite run for comparison (earlier, same circuit): 967 s, receipt 563 KB. Succinct took about 6.7x longer on this runner. Correction: the cycle counts below show both runs did the same guest work (6.83M cycles), so cycles do not explain the 6.7x. The gap is in the succinct conversion step, not the guest. Not investigated further.
 - Negative cases: tampered proof and replayed wrong netlist both rejected by the guest. Wrong netlist to solver: SAT, no proof.
 
 ## What leaks (updated)
@@ -54,3 +54,25 @@ Test circuits only. Whole job 1 h 54 min (inside the 2 h limit).
 - Composite receipts leak execution length (segment structure). Succinct and Groth16 receipts do not expose the segment structure. Whether they hide total cycle count was not checked.
 - The solver step and the LRAT proof run on the runner. Their files are not uploaded, but the runner's disk held the netlist during the job.
 - Public logs: counts, timings, hashes and commitments only. No netlist, salt or LRAT content.
+
+
+## Pair check: public reference netlist, cycle counts (run 51801044605, executor only, no proof)
+
+The design change: the guest checks the private netlist against a PUBLIC reference netlist (the miter is built from both). The hardcoded stop8 rule and its truth-table hash are gone from the design. The public reference is the same 51-gate function padded with 45 dead gates (96 gates total), so the hidden circuit (51 gates) is smaller than the public one. No smaller stop rule exists: all 51 gates feed the output (checked).
+
+Cycle counts (executor only, same inputs):
+- current guest, with 2^18-row truth-table hash: 6,834,601 cycles
+- current guest, without the table hash: 1,833,729 cycles
+- new pair-check guest: 2,690,059 cycles (2.5x fewer than current; 1.47x more than current without the table hash, because the public netlist has 96 gates)
+
+What caused the slow runs: the truth-table hash is about 5.0M of the 6.8M current cycles (about 73%). The succinct-vs-composite gap is not explained by cycles (see correction above).
+
+Rejection tests (executor only, all rejected): wrong private circuit (replayed proof), swapped public circuit, tampered proof, mismatched input counts (18 vs 17).
+
+Journal (new): public_hash = SHA-256(TAP-02 gate bytes of the public netlist, 7 bytes per NAND, u24 BE); public_gates; circuit_commit = SHA-256("sealed-circuit/v1" || n_inputs || private TAP-02 bytes || salt); circuit_gates; n_inputs; equivalent. Buyer recomputation: `tools/recompute.py private.json public.json salt.hex`. CI check: matches the journal.
+
+Pinned versions: risc0-zkvm 3.2.0 (the version rzup installs), risc0-build 3.0.8 (latest stable on crates.io). Security advisories checked via third-party trackers (GitLab, OSV, NVD): CVE-2025-61588 (fixed in 2.3.2 / 3.0.3), CVE-2025-54873 (fixed in 2.2.0 / 3.0.0), CVE-2025-52484 (fixed in 2.1.0). 3.2.0 includes all of these. No 2026 advisory was found in that search; check the GitHub advisory database before relying on this.
+
+Guest image ID (this build): c9c66278a6e6abe2d90e1296b6f2f942d693dcac8853e73cd770fa198e3c5ddc
+
+Steps to reproduce the image ID: from the repo root, run the sealed-lrat workflow (`cycles` step) on branch spike/sealed-proof, with the cargo pins from the "Pin risc0 crates" step, then read the IMAGE_ID line in the log. The ID depends on the pinned versions and the guest source.
