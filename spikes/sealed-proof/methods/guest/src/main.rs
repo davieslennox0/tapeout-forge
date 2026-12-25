@@ -8,8 +8,8 @@ risc0_zkvm::guest::entry!(main);
 fn main() {
     let input: Input = env::read();
     let result = match input.mode {
-        0 => check_maj3(&input.netlist),
-        1 => check_stop8(&input.netlist, &input.lrat),
+        0 => check_maj3(&input.netlist, &input.salt),
+        1 => check_stop8(&input.netlist, &input.lrat, &input.salt),
         m => Err(format!("unknown mode {m}")),
     };
     match result {
