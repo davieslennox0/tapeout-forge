@@ -44,7 +44,7 @@ Test circuits only. Whole job 1 h 54 min (inside the 2 h limit).
 - circuit_commit = SHA-256("sealed-circuit/v1" || n_inputs || output || gate count || gate pairs || 32-byte random salt). The salt is private and is never printed or uploaded. Checks: a different salt gives a different commitment, and so does a different netlist (both true in run).
 - Succinct receipt (correct case): proving 6,449 s (about 107 min). Verify 0.017 s. Receipt 223,762 bytes. Peak memory 9.6 GB (whole process, from `/usr/bin/time`; the in-process VmHWM value is not meaningful because the prover runs as a child).
 - Groth16 wrap (`compress`, Docker): 281 s. Verify 0.005 s on the runner. Receipt 1,033 bytes. Completed, did not run out of memory.
-- Composite run for comparison (earlier, same circuit): 967 s, receipt 563 KB. Succinct took about 6.7x longer on this runner. Correction: the cycle counts below show both runs did the same guest work (6.83M cycles), so cycles do not explain the 6.7x. The gap is in the succinct conversion step, not the guest. Not investigated further.
+- Composite run for comparison (earlier, same circuit): 967 s, receipt 563 KB. Succinct took about 6.7x longer on this runner. Correction (supersedes earlier wording): the composite run (commit f7e8407) hashed only the rule name, so its guest was about 1.8M cycles. The succinct run (51785055949) hashed the full truth table, about 6.8M cycles. So the 6.7x gap is about 3.7x from cycles and about 1.8x from receipt type and run-to-run variance. Not separated further.
 - Negative cases: tampered proof and replayed wrong netlist both rejected by the guest. Wrong netlist to solver: SAT, no proof.
 
 ## What leaks (updated)
@@ -76,3 +76,20 @@ Pinned versions: risc0-zkvm 3.2.0 (the version rzup installs), risc0-build 3.0.8
 Guest image ID (this build): c9c66278a6e6abe2d90e1296b6f2f942d693dcac8853e73cd770fa198e3c5ddc
 
 Steps to reproduce the image ID: from the repo root, run the sealed-lrat workflow (`cycles` step) on branch spike/sealed-proof, with the cargo pins from the "Pin risc0 crates" step, then read the IMAGE_ID line in the log. The ID depends on the pinned versions and the guest source.
+
+
+## Trim, binary LRAT, and the proof run (run 51802631989)
+
+- Legacy measurement code removed (the old stop8 miter and truth-table hash are gone from the design).
+- Trim: binary LRAT (consecutive ids, Vec-indexed clauses, no text parsing in the guest). Cycles: 939,649 (down from 2,690,059 for the text version, 2.9x). Target under 1M met. All four rejection tests still rejected: wrong private circuit, swapped public circuit, tampered proof, mismatched input counts.
+- Proof of the same case: succinct 401.6 s, verify 0.011 s, receipt 223,770 bytes. Groth16 wrap: 177.6 s, receipt 1,041 bytes, verified on the runner. Journal matched the host's expected values in both.
+- Image ID (final guest, risc0 3.2.0): 55f60b229cbee9e7056fe3bef39731438ebb3b963f7c2a4a397f673eb05c9d6e
+- r0vm: 3.2.0, same as risc0-zkvm 3.2.0 (confirmed in the run log: "Version 3.2.0 of r0vm is already installed").
+- Public circuit: the 51-gate function padded with 45 dead gates (96 gates). The hidden circuit is the real 51. This does not show a real size saving; the public circuit is padded on purpose.
+
+## Security advisories (updated)
+
+- GHSA-g6qg-9j8p-7j87 (critical, 11 Nov 2026): reported by the user, but I could not find it in any source I searched. Not verified here.
+- 3.1.0 (10 Nov 2026, per news reports quoting the release): fixes a critical proof-forgery bug in Groth16 receipts, affecting risc0-zkvm below 3.1.0 (also risc0-groth16 below 3.0.6). Since this build uses 3.2.0, it is above that fix. I could not access the official 3.1.0 or 3.2.0 release notes, so these details come from news write-ups.
+- Earlier advisories (all fixed in 3.2.0): CVE-2025-61588 (sys_read memory safety; fixed in 3.0.3), CVE-2025-54873 (division underconstrained; fixed in 3.0.0), CVE-2025-52484 (rv32im missing constraint; fixed in 2.1.0).
+- Check the official GitHub advisories and release notes before relying on this.
