@@ -30,15 +30,19 @@ jobs:
           export PATH="$HOME/.risc0/bin:$PATH"
           rzup install
 
-      - name: Pin risc0-zkvm to latest stable
+      - name: Pin risc0 crates to the installed toolchain version
         working-directory: spikes/sealed-proof
         run: |
-          # risc0-zkvm and risc0-build must match; use the build crate's latest stable (crates.io max_stable_version) for both.
-          ver=$(curl -fsSL -H 'User-Agent: sealed-proof-spike' https://crates.io/api/v1/crates/risc0-build | python3 -c 'import json,sys;print(json.load(sys.stdin)["crate"]["max_stable_version"])')
-          echo "risc0 version (risc0-zkvm and risc0-build): $ver"
-          test -n "$ver"
+          export PATH="$HOME/.risc0/bin:$PATH"
+          # The toolchain installed by rzup must match the crate versions exactly.
+          ver=$(cargo risczero --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+          echo "installed cargo-risczero version: $ver"
+          for c in risc0-zkvm risc0-build; do
+            curl -fsSL -H 'User-Agent: sealed-proof-spike' "https://crates.io/api/v1/crates/$c/versions" \
+              | python3 -c "import json,sys;v=[x['num'] for x in json.load(sys.stdin)['versions']];print('$c has $ver:', '$ver' in v)"
+          done
           find . -name Cargo.toml -exec sed -i "s/__RZV__/$ver/g" {} +
-          grep -rn "risc0" --include=Cargo.toml . | head
+          grep -rn "risc0-" --include=Cargo.toml . | head
 
       - name: Build and run proof cases
         working-directory: spikes/sealed-proof
