@@ -44,6 +44,18 @@ jobs:
           find . -name Cargo.toml -exec sed -i "s/__RZV__/$ver/g" {} +
           grep -rn "risc0-" --include=Cargo.toml . | head
 
+      - name: Diagnostic - template from installed cargo-risczero
+        run: |
+          export PATH="$HOME/.risc0/bin:$PATH"
+          cd "$RUNNER_TEMP"
+          cargo risczero new tpl >/dev/null 2>&1 || cargo risczero new tpl 2>&1 | tail -5
+          echo "--- template files:"; find tpl -type f | grep -v target | head -30
+          echo "--- risc0 pins:"; grep -rn "risc0" tpl --include=Cargo.toml || true
+          echo "--- methods build.rs:"; cat tpl/methods/build.rs 2>/dev/null || true
+          echo "--- crates.io risc0-build versions (last 8):"
+          curl -fsSL -H 'User-Agent: sealed-proof-spike' https://crates.io/api/v1/crates/risc0-build/versions | python3 -c "import json,sys;print([x['num'] for x in json.load(sys.stdin)['versions']][:8])"
+          exit 1
+
       - name: Build and run proof cases
         working-directory: spikes/sealed-proof
         env:
