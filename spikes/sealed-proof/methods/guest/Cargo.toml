@@ -1,0 +1,10 @@
+[package]
+name = "sealed-guest"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+risc0-zkvm = { version = "__RZV__", default-features = false }
+sealed-common = { path = "../../common" }
+
+[workspace]

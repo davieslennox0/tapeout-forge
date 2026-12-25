@@ -1,0 +1,11 @@
+[package]
+name = "sealed-host"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+risc0-zkvm = "__RZV__"
+sealed-common = { path = "../common" }
+sealed-methods = { path = "../methods" }
+anyhow = "1"
+bincode = "1"
