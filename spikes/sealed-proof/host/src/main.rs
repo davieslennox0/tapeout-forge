@@ -69,7 +69,7 @@ fn run(name: &str, nl: Netlist, expect_proof: bool) -> Result<()> {
 }
 
 fn main() -> Result<()> {
-    if std::env::var("RISC0_DEV_MODE").is_ok() {
+    if std::env::var("RISC0_DEV_MODE").map(|v| !v.is_empty()).unwrap_or(false) {
         bail!("RISC0_DEV_MODE is set; refusing to run (dev mode does not produce real proofs)");
     }
     run("maj3_6_correct", maj3_6(), true)?;

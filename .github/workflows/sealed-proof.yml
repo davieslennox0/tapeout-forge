@@ -43,8 +43,6 @@ jobs:
 
       - name: Build and run proof cases
         working-directory: spikes/sealed-proof
-        env:
-          RISC0_DEV_MODE: ""
         run: |
           export PATH="$HOME/.risc0/bin:$PATH"
           set -o pipefail
