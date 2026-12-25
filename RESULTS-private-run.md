@@ -82,7 +82,7 @@ The salts and netlists are random per run, so the commitment values differ betwe
 
 ## Round 2: lock, challenge flow, real chips, GateWars (green run 51830562999)
 
-### Lock and challenge (contracts/PrivateTap.sol)
+### Lock and challenge, round 2 (SUPERSEDED by round 3 below: challenges keyed by x)
 
 - `register(commit, nIn, nOut)`: the caller becomes the owner; the block number is stored. A commitment can be registered once. nIn is limited to 1-16 and nOut to 1-8.
 - `postInput(x)`: anyone can post a challenge input (x < 2^16, once per x). The block number is stored.
@@ -151,6 +151,50 @@ Source: `/root/ryu/gatewars` (README.md, contracts/Arena.sol, contracts/CircuitR
   - BSC gas price (eth_gasPrice, read-only): 0.05 gwei.
   - BNB/USD (Chainlink `0x0567F...`, read-only): $465.60.
   - Cost: 2.67 M × 0.05 gwei = 0.0001335 BNB ≈ $0.062 per verification, plus the game's own gas.
+
+## Round 3: keyed registration, ask/answer, challenge ids (green run 51832266902)
+
+The round-2 design keyed challenges by x. Anyone could post all 65,536 inputs and block them for everyone. That is fixed:
+
+- **Registration** is keyed by (owner, commit): `register(commit, nIn, nOut, allowedAsker)`. Nobody can take a commitment someone else registered. `allowedAsker = 0` means anyone may ask.
+- **Ask:** `ask(owner, commit, x)` in a block after the registration, from an allowed caller, with x < 2^nIn. It returns a new challenge id. Each ask has its own storage slot, so no ask affects another. The asker, x, the commitment, the owner and the block are stored.
+- **Answer:** `submit(id, y, proof)`. Only the owner can answer, once per id, within 50 blocks of the ask. Owner, commitment, nIn, nOut and x come from storage. The challenge id is the proof's nonce (the last public input); the old nonce mapping is removed.
+
+Tests (20, all passing on the fork). Kept from round 2: the honest accepts for 16/64/128 gates, unregistered, someone else's answer, wrong output, wrong chain, tampered proof, valid proof on a second address. Replaced or added:
+
+| Test | Result |
+|---|---|
+| Same x asked twice (one circuit) | both ids are created; the first is answered |
+| Same x across two circuits | both asks succeed; the first is answered |
+| Asking every input of a 4-input circuit, then asking again | the earlier answer still works; the later ask gets a new id |
+| Squatting: BOB registers ALICE's commitment first | ALICE's registration still succeeds; BOB cannot answer ALICE's challenge (`not owner`) |
+| Disallowed asker | rejected (`asker not allowed`); the allowed asker succeeds |
+| x too large (x = 2^nIn) | rejected (`x too large`) |
+| Second answer to the same id | rejected (`answered`) |
+| Late answer (51 blocks after the ask) | rejected (`late`) |
+| Proof for another id (nonce 1 proof sent for id 2) | rejected by the verifier |
+| Answer to a different input (challenge x^1, proof for x) | rejected by the verifier |
+| Ask in the same block as the registration | rejected (`too early`) |
+
+- Wrong statements still revert in the verifier (`SumcheckFailed`), so those tests match any revert.
+- The ids of the honest accepts are 1, because the fixture proofs use nonce 1; the tests assert this.
+
+### Gas (forge test, gasleft deltas; excludes the 21,000 intrinsic and calldata)
+
+| Call | Gas |
+|---|---|
+| `register` | 53,246 |
+| `ask` | 139,709 (g16); 139,721 (g128) |
+| `submit`, 8,000-byte proof | 2,502,752 (g128), 2,502,800 (g16), 2,502,740 (g64) |
+
+- Rough transaction totals: register about 75,000 gas; ask about 161,000 gas; submit about 2.66 M (proof calldata about 122,000 on top of the delta, plus 21,000 intrinsic).
+- Test-level gas, which includes setup, is in forge's output but is not a per-call figure.
+
+### Other round-3 changes
+
+- `tools/__pycache__` is removed from git, and `__pycache__/` is in `.gitignore`.
+- Repeat proving on the new runner (round 3 run): 100 proofs, min 0.365 s, median 0.369 s, max 0.501 s. Round 2 gave 0.311 / 0.315 / 0.409 s. The gap is run-to-run runner variance; the circuit did not change.
+- Griefing is limited to gas: anyone can ask, and the asker pays for each ask. An ask cannot block other asks, and it cannot make a commitment unanswerable.
 
 ## Not done
 
