@@ -48,3 +48,4 @@ if __name__ == "__main__":
         if good and not flip: ok += 1
         else: bad += 1; print("MISMATCH", i, nin, len(gs), nout, x, y, good, flip, err[-300:])
     print(f"shard {SH}/{N}: agree={ok} mismatch={bad}")
+    sys.exit(bad > 0)

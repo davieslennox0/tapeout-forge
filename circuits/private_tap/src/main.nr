@@ -1,6 +1,6 @@
 // Proves: the hidden TAP-02 netlist behind `commit` outputs `y` on public input `x`.
 // Private: the gates, the gate count (inside the commitment) and the salt.
-// Public: commit, nIn, nOut, x, y and binding = [chain id, contract, caller, nonce].
+// Public: commit, nIn, nOut, x, y and binding = [chain id, contract, caller, nonce]; the nonce is the question id.
 // The verifier supplies binding, so the proof only verifies for that chain, contract, caller and nonce.
 use shroud_lib::tap02;
 use tapcommit::commitment;

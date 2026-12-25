@@ -36,3 +36,4 @@ for i, (kind, k) in enumerate(jobs):
     why = [l for l in got[0][1].splitlines() if "error" in l.lower()][:1]
     print(f"{kind} {k}: vk identical={same} forged wrong output={'ACCEPTED' if forged else 'rejected'} {why}")
 print("FORGERIES ACCEPTED:", fails)
+sys.exit(fails > 0)

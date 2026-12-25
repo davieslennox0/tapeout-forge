@@ -32,7 +32,7 @@ Versions (from the run): nargo 1.0.0 (noirc `1.0.0+275d3ab1`, the same build tha
 - The estimated tx gas is my arithmetic from the measured delta, not a broadcast. The calldata term assumes EIP-2028 pricing (16 gas per non-zero byte, 4 per zero byte) on the 8,000-byte proof.
 - Each figure is one run on a 4-core GitHub runner. I did not repeat a run to get variance.
 - The three sizes look the same because the circuit always evaluates all 128 gate slots (unused slots are NAND(0,0) padding). Proving time, proof size and gas do not depend on the real gate count. The 128-gate case is the same circuit as the 16-gate case; only the private witness differs.
-- Contract sizes (forge `--sizes`): `HonkVerifier` 18,304 bytes runtime (under the 24,576 limit), `PrivateTap` 1,407 bytes runtime.
+- Contract sizes (forge `--sizes`): `HonkVerifier` 18,304 bytes runtime (under the 24,576 limit), `PrivateTap` 5,086 bytes runtime (round 4; it was 1,407 in round 1 and 3,580 in round 3).
 
 ## Rejection checks
 
@@ -152,7 +152,7 @@ Source: `/root/ryu/gatewars` (README.md, contracts/Arena.sol, contracts/CircuitR
   - BNB/USD (Chainlink `0x0567F...`, read-only): $465.60.
   - Cost: 2.67 M × 0.05 gwei = 0.0001335 BNB ≈ $0.062 per verification, plus the game's own gas.
 
-## Round 3: keyed registration, ask/answer, challenge ids (green run 51832266902)
+## Round 3: keyed registration, ask/answer, challenge ids (green run 51832266902; deadline, ids and controls SUPERSEDED by round 4)
 
 The round-2 design keyed challenges by x. Anyone could post all 65,536 inputs and block them for everyone. That is fixed:
 
@@ -196,6 +196,34 @@ Tests (20, all passing on the fork). Kept from round 2: the honest accepts for 1
 - Repeat proving on the new runner (round 3 run): 100 proofs, min 0.365 s, median 0.369 s, max 0.501 s. Round 2 gave 0.311 / 0.315 / 0.409 s. The gap is run-to-run runner variance; the circuit did not change.
 - Griefing is limited to gas: anyone can ask, and the asker pays for each ask. An ask cannot block other asks, and it cannot make a commitment unanswerable.
 
+## Round 4: fixes after the AI security review
+
+`audit/AUDIT.md` holds the review and the status of each finding. It is an AI review, not a professional audit.
+
+### What changed
+
+- **Answer window.** `register(commit, nIn, nOut, allowedAsker, window)`: the owner sets the window in seconds, from 10 minutes to 7 days. `ask` copies the deadline into the question, as a timestamp. The last second still counts.
+- **Owner controls.** `setAllowedAsker(commit, asker)` changes who may ask. `close(commit)` stops new asks for good; the same owner cannot register that commitment again. Both affect new asks only, and open questions stay answerable.
+- **Reading the answer.** `answer(id)` returns `(answered, y)`. It returns `(false, 0)` for an unanswered or unknown id, so check `answered` first.
+- **Question ids.** `keccak256(chain id, contract, owner, commit, x, asker, asker's own counter)`, shifted right by 8 to 248 bits so that it is always below the field modulus. Asks from different askers can swap places without voiding a proof. One asker's own questions still depend on their order.
+- **Pinned build.** nargo, bb and forge are downloaded by version and checked against the publishers' SHA-256 values. forge-std and the GitHub actions are pinned by commit. See `scripts/tool-versions.sh`.
+- **Verifier hash.** `tap-verifier/VERIFIER.sha256` records the generated contract and the verification key. `scripts/run.sh` fails if they differ. The circuit logic did not change, so the hashes equal those of the reviewed version.
+
+### Know before use
+
+- **`y` becomes public even if the answer fails.** `y` is plain calldata of `submit`. Once the transaction is sent anyone can read it, even if it is late or reverts and no answer is recorded. Check the deadline and simulate the call first.
+- **Registering proves nothing.** A commitment can be unanswerable, have the wrong shape, or be copied from another owner. Only an answered question shows that the owner knows a netlist behind it.
+- **Answering costs far more than asking,** about 2.66 M against 0.14 M gas. An owner under spam can restrict or close the registration, or leave questions unanswered; the contract has no penalty for that.
+- **Linked libraries.** The verifier links `RelationsLib` and `ZKTranscriptLib`. The recorded hash covers their source, not their deployed addresses. Check those when deploying.
+- **Secrets on disk.** The tools leave salts and netlists in plain text in `circuits/*/Prover_*.toml` and witnesses in `circuits/target/`. Git ignores them and CI does not upload them. Delete them if you ever use a circuit that matters.
+
+### Tests and gas
+
+- 29 project tests and 25 audit tests pass. Mutation results are in `audit/AUDIT.md`.
+- Wrong statements are now matched to the verifier's own `SumcheckFailed()` error instead of any revert.
+- Gas (gasleft deltas, first call, excludes the 21,000 intrinsic and calldata): `register` 54,056; `ask` 119,882 (g16); `submit` 2,501,283 (g16), 2,501,247 (g64), 2,501,209 (g128).
+- Contract sizes: `PrivateTap` 5,086 bytes, `HonkVerifier` 18,304, `RelationsLib` 7,972, `ZKTranscriptLib` 6,151 (runtime).
+
 ## Not done
 
 - No mainnet or testnet transaction, no deployment.
@@ -203,4 +231,4 @@ Tests (20, all passing on the fork). Kept from round 2: the honest accepts for 1
 - The 10 real chips were checked on 3 inputs each, not exhaustively.
 - No match-level proof for GateWars was built.
 - BSC verification was not run; the BSC figure is an estimate.
-- No review of the Shroud code beyond the parts used here.
+- No professional audit. The AI review covered the two Shroud files used here, not the rest of Shroud.

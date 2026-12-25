@@ -1,12 +1,33 @@
 # Security review of private-run
 
-**This is an AI review (Claude), not a professional audit.** Do not treat it as clearance to hold value. It covers commit `164426e` on `spike/private-run`, reviewed 2026-12-25.
+**This is an AI review (Claude), not a professional audit.** Do not treat it as clearance to hold value. The review covers commit `164426e` on `spike/private-run`, dated 2026-12-25. The fixes made afterwards are marked below. The same AI wrote the fixes, so nobody independent has reviewed them.
 
-**Result:** no Critical, High or Medium finding. I could not get a wrong output accepted, reuse a proof, or answer for someone else. There are five Low findings (four about how `PrivateTap` behaves in use, one about weak tests) and five Info notes.
+**Result at `164426e`:** no Critical, High or Medium finding. I could not get a wrong output accepted, reuse a proof, or answer for someone else. There are five Low findings (four about how `PrivateTap` behaves in use, one about weak tests) and five Info notes.
 
 Everything ran locally on test circuits with nargo 1.0.0 (`275d3ab1`), bb 5.3.0, forge 1.7.1 and solc 0.8.30. No transaction was sent. X Layer was only read (block times and gas price).
 
+## Status after the fixes
+
+| Id | Status | What changed |
+|---|---|---|
+| L1 | **Fixed** | The owner sets the window at registration, from 10 minutes to 7 days. The deadline is a timestamp copied into each question. |
+| L2 | **Fixed**, cost gap documented | `close` and `setAllowedAsker` stop new asks; open questions stay answerable. An answer still costs about 19 times more gas than an ask. |
+| L3 | **Fixed** | `y` is stored, and `answer(id)` returns `(answered, y)`. |
+| L4 | **Fixed** between askers, rest documented | Ids no longer depend on other askers. Two limits remain, described below the table. |
+| L5 | **Fixed** | CI runs the audit tests, the lying-prover test, the evaluator tests and all mutants, and fails if an unexpected mutant survives. |
+| I1 | **Documented** | Registration still proves nothing. Stated in `PrivateTap.sol` and `RESULTS-private-run.md`. |
+| I2 | **Fixed** for this workflow | nargo, bb and forge are pinned with SHA-256, forge-std and the actions by commit. The runner image and the repo's other workflows are not pinned. |
+| I3 | **Fixed**, library addresses documented | `tap-verifier/VERIFIER.sha256` is checked on every build. A deployer must still check the two linked library addresses by hand. |
+| I4 | **Documented** | Salts still stay on disk after a run. Stated in `RESULTS-private-run.md`. |
+| I5 | **Fixed** | Size corrected. The comment in Shroud's file is unchanged and explained in `circuits/shroud/NOTICE.md`. |
+
+No finding is open. What remains of L4:
+- `y` is public as soon as `submit` is sent, even if it is late or reverts. No contract can prevent this, because `y` is calldata.
+- One asker's own questions are numbered in order. If a single contract asks on behalf of many users and its asks swap places, the ids change.
+
 ## Findings
+
+This section describes the code at `164426e`. Line numbers and test names refer to that commit; the tests were later renamed `test_FIXED_*` and `test_DOCUMENTED_*`.
 
 ### L1. The answer window is about 50 seconds (Low)
 `tap-verifier/src/PrivateTap.sol:38`, `:81`
@@ -73,7 +94,7 @@ The project's checks miss 26 of 30 circuit mutants (23 of them real defects) and
 **Verifier**
 - **Right contract.** It is the ZK version (`BaseZKHonkVerifier`). My key equals the one from CI run 51832599490.
 - **Trusted setup.** The G2 point equals Aztec's published `g2.dat` (the Ignition ceremony setup). Soundness needs at least one honest participant in that ceremony.
-- **Public inputs.** The order matches the circuit. Any value at or above the modulus reverts with `ValueGeFieldOrder`. `y + p`, `y + 256` and `y | 2^255` are all rejected.
+- **Public inputs.** The order matches the circuit. Any value at or above the modulus reverts with `ValueGeFieldOrder`. `y + p`, `y + 256` and `y | 2^255` are all rejected. (The new contract refuses such a `y` before calling the verifier.)
 - **Changed proofs.** One flipped bit in every fifth word, an extra word, and an empty proof are all rejected.
 
 **Contract**
@@ -100,25 +121,22 @@ bb [v6.0.0](https://github.com/AztecProtocol/aztec-packages/releases/tag/v6.0.0)
 
 ## Mutation tests
 
-Each mutant breaks one thing. "Project" replays the project's own checks; "audit" is the tests in this folder.
+Each mutant breaks one thing. "Project" is the project's own checks; "audit" is the tests in this folder. CI runs both.
 
-**Circuit: 30 mutants, replayed at witness level, plus one end to end.** The project's checks catch five: no commitment check, no output check, nIn not committed, salt not committed, and `binding` made private (run end to end).
+### After the fixes
 
-Survive the project's checks, caught by the audit's (23):
-- `main.nr`: x range check removed.
-- `tapcommit`: last gate word, gates 1 to 127, g, or nOut left out of the hash (4).
-- `poseidon2.nr`: no length value, overwrite instead of add, no permutation between blocks (3).
-- `tap02.nr`, limits: word recombination, g ≤ 128, nOut ≥ 1, nOut ≤ 8, nOut ≤ g (5).
-- `tap02.nr`, wiring: a < idx, b < idx, a ≤ idx, zero padding (4).
-- `tap02.nr`, signals: constant 0, constant 1, input signals, unused inputs, all gate checks, gate check on slot 127 (6).
-
-Survive both (3): the two 24-bit range checks and nIn ≤ 16. They are redundant, as explained above.
-
-**Contract: 38 mutants.** None survives both suites. Survive the project's tests (18):
-- `register`: duplicate check removed; nIn = 0, nIn > 16, nOut = 0 or nOut > 8 allowed; whole shape check removed; nOut limit 7 (7).
+**Contract: 72 mutants of the new `PrivateTap.sol`. None survives both suites.** Survive the project's tests, caught by the audit's (18):
+- `register`: nIn = 0, nIn > 16, nOut = 0 or nOut > 8 allowed; whole shape check removed; nOut limit 7 (6).
 - `ask`: wrong asker stored (1).
-- `submit`: unknown-id check removed, `<` instead of `<=` on the deadline, deadline 49, verifier's `false` ignored, caller fixed to one address, y cut to its low byte (6).
-- Events: `Registered`, `Asked` or `Answered` missing; `Answered` with the wrong y (4).
+- `submit`: unknown-id check removed, y bound removed, y bound off by one, verifier's `false` ignored, contract address fixed, caller fixed (6).
+- Events: `Registered`, `AllowedAskerChanged`, `Closed`, `Asked` or `Answered` missing; `Answered` with the wrong y (6).
+
+**Circuit: 30 mutants. Three survive both suites,** and all three are redundant: the 24-bit range check on a, the 24-bit range check on b, and nIn ≤ 16. The index checks and the array bound already imply them, so removing one changes nothing. Keep them. The circuit did not change, so the project's own replayed checks still miss the same 26; the audit's checks catch the other 23.
+
+### At `164426e`
+
+- Contract: 18 of 38 mutants survived the project's tests; none survived both.
+- Circuit: 26 of 30 survived the project's checks; the same three redundant ones survived both. Making `binding` private was run end to end and was caught.
 
 ## Not checked
 - The soundness and zero-knowledge of UltraHonk itself, the bb prover, and the Noir compiler. I relied on them.
@@ -126,10 +144,10 @@ Survive both (3): the two 24-bit range checks and nIn ≤ 16. They are redundant
 - X Layer's reorg behaviour, sequencer ordering rules and congestion.
 - A full read of all 2,491 lines of the generated verifier. I read the public-input, transcript-input, pairing and Libra parts.
 - Every one of the 65,536 inputs, or every circuit: the evaluator evidence is testing plus reading, not a formal proof.
-- GitHub Actions was not used for this review.
+- GitHub Actions was not used for the review itself; it runs the checks since the fixes.
 
 ## Reproduce
-Put nargo 1.0.0 (with `noir-execute`), bb 5.3.0 and forge on `PATH`.
+Install the pinned tools with `scripts/install-tools.sh <dir>` and put `<dir>` on `PATH`. The build also needs GNU time. CI runs all of this in `.github/workflows/private-run.yml`.
 - Contract tests: `audit/run_contract_audit.sh <empty dir>`
 - Contract mutants: `audit/tools/mutate_contract.py <that dir>/tap-verifier 0 1`
 - Lying prover: `audit/tools/hint_forgery.py <dir> 0 1`
@@ -138,31 +156,33 @@ Put nargo 1.0.0 (with `noir-execute`), bb 5.3.0 and forge on `PATH`.
 
 ## Findings table
 
-| Id | Severity | Finding | Where | Evidence |
-|---|---|---|---|---|
-| L1 | Low | Answer window is about 50 seconds | `PrivateTap.sol:38` | Test and block times |
-| L2 | Low | Cheap asks force costly answers; no close or restrict | `PrivateTap.sol:57-74` | Test |
-| L3 | Low | Contracts cannot read `y` | `PrivateTap.sol:95-96` | Test |
-| L4 | Low | Reordered asks void the proof and reveal `y` | `PrivateTap.sol:71` | Test; real reorgs unproven |
-| L5 | Low | Tests miss 23 real circuit defects and 18 contract mutants | `run_cases.py`, `PrivateTap.t.sol` | Mutation runs |
-| I1 | Info | Unanswerable or copied registrations accepted | `PrivateTap.sol:57-63` | Tests |
-| I2 | Info | Unpinned installers, actions and forge-std | `private-run.yml:24-36` | Read |
-| I3 | Info | No recorded verifier hash or library addresses | `.gitignore:23` | Read |
-| I4 | Info | Salt and netlist left on disk in plain text | `run_cases.py:109-124` | Seen locally |
-| I5 | Info | Stale size and comment | `RESULTS-private-run.md`, `tap02.nr:3-6` | CI log |
+| Id | Severity | Finding | Where | Evidence | Status |
+|---|---|---|---|---|---|
+| L1 | Low | Answer window is about 50 seconds | `PrivateTap.sol:38` | Test and block times | Fixed |
+| L2 | Low | Cheap asks force costly answers; no close or restrict | `PrivateTap.sol:57-74` | Test | Fixed; cost gap documented |
+| L3 | Low | Contracts cannot read `y` | `PrivateTap.sol:95-96` | Test | Fixed |
+| L4 | Low | Reordered asks void the proof and reveal `y` | `PrivateTap.sol:71` | Test; real reorgs unproven | Fixed between askers; rest documented |
+| L5 | Low | Tests miss 23 real circuit defects and 18 contract mutants | `run_cases.py`, `PrivateTap.t.sol` | Mutation runs | Fixed |
+| I1 | Info | Unanswerable or copied registrations accepted | `PrivateTap.sol:57-63` | Tests | Documented |
+| I2 | Info | Unpinned installers, actions and forge-std | `private-run.yml:24-36` | Read | Fixed |
+| I3 | Info | No recorded verifier hash or library addresses | `.gitignore:23` | Read | Fixed; library addresses documented |
+| I4 | Info | Salt and netlist left on disk in plain text | `run_cases.py:109-124` | Seen locally | Documented |
+| I5 | Info | Stale size and comment | `RESULTS-private-run.md`, `tap02.nr:3-6` | CI log | Fixed |
 
 ## Claims
+
+Verdicts at `164426e`, with the effect of the fixes.
 
 | Claim | Verdict |
 |---|---|
 | A. No wrong output accepted | **Holds**, assuming UltraHonk and the setup are sound |
 | B. One commitment, one circuit | **Holds**, assuming Poseidon2 is collision resistant |
-| C. Nothing else leaks | **Fails narrowly.** The netlist and gate count stay hidden, if UltraHonk is zero-knowledge. But `y` from a reverted or late answer is public too (L4). |
+| C. Nothing else leaks | **Fails narrowly.** The netlist and gate count stay hidden, if UltraHonk is zero-knowledge. But `y` from a reverted or late answer is public too (L4). Unchanged, now documented. |
 | D. No proof reuse | **Holds** |
-| E. Nobody can block or answer for others | **Holds in the contract's logic.** Nobody can answer for the owner or block an ask. The short window and spam make it weak in practice (L1, L2). |
+| E. Nobody can block or answer for others | **Holds in the contract's logic.** Nobody can answer for the owner or block an ask. The short window and spam made it weak in practice (L1, L2); the longer window and `close` address that. |
 | F. Evaluator matches TAP-02 | **Holds** in every test |
 
-## Three most important fixes
+## Three most important fixes (all done)
 1. Make the answer window longer and set it in seconds, and let the owner close a registration or change who may ask (L1, L2).
 2. Store `y` with the challenge so contracts can read it, and derive the id from the owner, commitment, asker, x and a per-asker counter so that reordering asks does not void proofs (L3, L4).
 3. Add the tests in `audit/` to CI, and pin the tools and the verifier hash (L5, I2, I3).

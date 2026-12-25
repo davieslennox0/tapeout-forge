@@ -110,14 +110,19 @@ def audit(c, name, apply):
 
 SKIP = set(open(sys.argv[4]).read().split('\n')) if len(sys.argv) > 4 else set()   # names already done
 TODO = [m for m in MUT if m[0] not in SKIP]
+# removing these changes nothing: the index checks and the array bound already imply them (see AUDIT.md)
+REDUNDANT = {"tap02: drop range check on a", "tap02: drop range check on b", "tap02: drop nIn <= 16"}
+bad = 0
 for i, (name, f, old, new) in enumerate(TODO):
     if i % N != SH: continue
     def apply(c):
         if new is not None: c.sub(f, old, new)
     c = Circ(W + "/m"); apply(c); ok, e = c.compile()
-    if not ok: print(f"{name} | DOES NOT COMPILE {e[-200:]!r}", flush=True); continue
+    if not ok: print(f"{name} | DOES NOT COMPILE {e[-200:]!r}", flush=True); bad += 1; continue
     try: p = project(c)
     except AssertionError as z: p = "commit tool fails"
     try: a = audit(c, name, apply)
     except AssertionError as z: a = f"error {z}"
     print(f"{name} | project: {'KILLED by ' + p if p else 'SURVIVES'} | audit: {'KILLED by ' + a if a else 'survives'}", flush=True)
+    if (p or a) if new is None else (not a and name not in REDUNDANT) or str(a).startswith("error"): bad += 1; print("  ^ UNEXPECTED", flush=True)
+sys.exit(bad > 0)

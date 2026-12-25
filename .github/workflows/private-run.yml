@@ -8,60 +8,80 @@ on:
 permissions:
   contents: read
 
+# Tools are pinned with checksums in scripts/tool-versions.sh; actions are pinned by commit.
 jobs:
   prove:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Runner resources
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install pinned tools
         run: |
-          nproc; free -h; df -h /
-
-      - name: Install Noir (nargo)
+          scripts/install-tools.sh "$HOME/tools"
+          echo "$HOME/tools" >> "$GITHUB_PATH"
+      - name: Versions
         run: |
-          curl -fL --retry 5 --retry-delay 15 --retry-all-errors https://raw.githubusercontent.com/noir-lang/noirup/refs/heads/main/install | bash
-          "$HOME/.nargo/bin/noirup" -v 1.0.0
-          echo "$HOME/.nargo/bin" >> "$GITHUB_PATH"
-
-      - name: Install Barretenberg (bb)
-        run: |
-          curl -fL --retry 5 --retry-delay 15 --retry-all-errors https://raw.githubusercontent.com/AztecProtocol/aztec-packages/refs/heads/next/barretenberg/bbup/install | bash
-          "$HOME/.bb/bbup" -v 5.3.0
-          ls -la "$HOME/.bb" "$HOME/.bb/bin" 2>/dev/null || true
-          echo "$HOME/.bb" >> "$GITHUB_PATH"
-          echo "$HOME/.bb/bin" >> "$GITHUB_PATH"
-
-      - uses: foundry-rs/foundry-toolchain@v1
-
-      - name: Versions and command help (for the record)
-        run: |
-          nargo --version
-          bb --version
-          forge --version
-          nargo execute --help | head -30
-          bb prove --help | head -40
-          bb verify --help | head -30
-          bb write_vk --help | head -30
-          bb write_solidity_verifier --help | head -20
-
-      - name: Build, prove and verify (honest cases and rejection cases)
+          nproc; free -h
+          nargo --version; bb --version; forge --version
+      - name: Build, prove and verify (honest cases, rejection cases, recorded verifier hash)
         run: bash scripts/run.sh
-
       - name: Contract tests on a local X Layer fork (no transactions)
         working-directory: tap-verifier
+        shell: bash
         run: forge test -vv --fork-url https://rpc.xlayer.tech | tee ../out/forge.log
-
-      - name: Summary
-        if: always()
+      - name: Audit contract tests (local EVM, no fork)
+        shell: bash
         run: |
-          cat out/run.log 2>/dev/null | tail -40 || true
-          grep -E "gasleft|proof bytes|Suite result|FAIL" out/forge.log 2>/dev/null || true
-
-      - uses: actions/upload-artifact@v4
+          cp audit/test/Audit.t.sol tap-verifier/test/
+          cd tap-verifier && forge test -vv --chain-id 196 --match-contract AuditTest | tee ../out/audit-forge.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: private-run-out
           path: out/
           retention-days: 7
+
+  audit-circuit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install pinned tools and reference data
+        run: |
+          scripts/install-tools.sh "$HOME/tools"
+          echo "$HOME/tools" >> "$GITHUB_PATH"
+          . scripts/tool-versions.sh; mkdir -p "$HOME/ref"; cd "$HOME/ref"
+          curl -fsSL -o vectors.json "$TAP_VECTORS_URL"; curl -fsSL -o noir_p2.rs "$NOIR_P2_URL"; curl -fsSL -o bb_p2.hpp "$BB_P2_URL"
+          printf '%s  %s\n' "$TAP_VECTORS_SHA256" vectors.json "$NOIR_P2_SHA256" noir_p2.rs "$BB_P2_SHA256" bb_p2.hpp | sha256sum -c -
+      - name: Poseidon2 constants and sponge
+        run: python3 audit/tools/poseidon2_check.py "$HOME/ref/noir_p2.rs" "$HOME/ref/bb_p2.hpp"
+      - name: Lying prover
+        run: python3 audit/tools/hint_forgery.py "$RUNNER_TEMP/hf" 0 1
+      - name: Evaluator against TAP-02 (random circuits and official vectors)
+        run: |
+          cp -r circuits "$RUNNER_TEMP/ev"; (cd "$RUNNER_TEMP/ev" && nargo compile)
+          python3 audit/tools/diff_eval.py "$RUNNER_TEMP/ev" 0 1 600 77
+          python3 audit/tools/tap02_vectors.py "$RUNNER_TEMP/ev" "$HOME/ref/vectors.json"
+
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [circuit, contract]
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install pinned tools
+        run: |
+          scripts/install-tools.sh "$HOME/tools"
+          echo "$HOME/tools" >> "$GITHUB_PATH"
+      - name: Mutation tests (fails if an unexpected mutant survives)
+        run: |
+          if [ "${{ matrix.suite }}" = circuit ]; then
+            python3 audit/tools/mutate_circuit.py "$RUNNER_TEMP/mc" ${{ matrix.shard }} 4
+          else
+            PREPARE_ONLY=1 audit/run_contract_audit.sh "$RUNNER_TEMP/tv"
+            python3 audit/tools/mutate_contract.py "$RUNNER_TEMP/tv/tap-verifier" ${{ matrix.shard }} 4
+          fi

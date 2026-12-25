@@ -13,8 +13,8 @@ OUT = pathlib.Path(sys.argv[1]).resolve()
 OUT.mkdir(parents=True, exist_ok=True)
 PRIV = CIRC / "private_tap"
 MAX_GATES = 128
-# binding: chain id, contract address, caller, nonce (the contract tests use the same values)
-CHAIN, CONTRACT, CALLER, NONCE = 196, 0x1A7, 0xA11CE, 1
+# binding: chain id, contract address, caller (the contract tests use the same values); the nonce is the question id
+CHAIN, CONTRACT, CALLER, ASKER = 196, 0x1A7, 0xA11CE, 0xCA501
 # (gates, nIn, nOut)
 CASES = [(16, 4, 1), (64, 8, 2), (128, 16, 4)]
 summary = {"cases": [], "tools": {}}
@@ -34,6 +34,13 @@ def run(cmd, cwd, timed=None):
         m = re.search(r"Maximum resident set size \(kbytes\): (\d+)", tfile.read_text())
         rss = int(m.group(1)) if m else None
     return p, dt, rss
+
+
+def question_id(commit, x, n=0):
+    """PrivateTap.questionId: keccak256(chain, contract, owner, commit, x, asker, asker's counter) >> 8."""
+    data = b"".join(v.to_bytes(32, "big") for v in (CHAIN, CONTRACT, CALLER, commit, x, ASKER, n))
+    p = subprocess.run(["cast", "keccak", "0x" + data.hex()], capture_output=True, text=True, check=True)
+    return int(p.stdout.strip(), 16) >> 8
 
 
 def tap02_bytes(gates):
@@ -114,9 +121,10 @@ def main():
         m = re.findall(r"0x[0-9a-fA-F]+|\b\d{20,}\b", p.stdout)
         commit = int(m[-1], 0)
         rec["commit_hex"] = hex(commit)
+        qid = question_id(commit, x)
 
         def priv_toml(tag, gw=words, gg=g, s=salt, c=commit, ni=n_in, no=n_out, xx=x, yy=y, bind=None):
-            bind = bind or [CHAIN, CONTRACT, CALLER, NONCE]
+            bind = bind or [CHAIN, CONTRACT, CALLER, qid]
             write_toml(PRIV / f"Prover_{tag}.toml",
                        {"gates": [str(w) for w in gw], "g": str(gg), "salt": str(s), "commit": str(c),
                         "n_in": str(ni), "n_out": str(no), "x": str(xx), "y": str(yy),
@@ -168,7 +176,8 @@ def main():
         fx.mkdir(parents=True, exist_ok=True)
         shutil.copy(pdir / "proof", fx / "proof")
         (fx / "params.json").write_text(json.dumps({"commit": str(commit), "n_in": str(n_in),
-                                                    "n_out": str(n_out), "x": str(x), "y": str(y)}))
+                                                    "n_out": str(n_out), "x": str(x), "y": str(y),
+                                                    "id": str(qid)}))
         summary["cases"].append(rec)
         print(f"{name}: prove {rec['prove_s']} s, rss {rec['prove_peak_rss_mb']} MB, proof {rec['proof_bytes']} B, verify ok={rec['verify_ok']}")
 

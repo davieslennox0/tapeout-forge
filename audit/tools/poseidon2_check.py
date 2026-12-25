@@ -63,10 +63,14 @@ def commitment(words, g, nin, nout, salt):
 
 if __name__ == "__main__":
     flat = [c for row in RC for c in row]
+    bad = 0
     for path in sys.argv[1:]:
         have = {int(h, 16) for h in re.findall(r"(?:0x)?([0-9a-fA-F]{64})", open(path).read())}
         miss = [c for c in flat if c and c not in have]
         md = [d for d in DIAG if d not in have]
+        bad += len(miss) + len(md)
         print(path.split("/")[-1], "round constants missing:", len(miss), "of", sum(1 for c in flat if c), "| diagonal missing:", len(md))
     v = int("9a807b615c4d3e2fa0b1c2d3e4f56789fedcba9876543210abcdef0123456789", 16) % P
-    print("bb HashConsistencyCheck vector:", hex(sponge([v] * 4)) == "0x2f43a0f83b51a6f5fc839dea0ecec74947637802a579fa9841930a25a0bcec11")
+    ok = hex(sponge([v] * 4)) == "0x2f43a0f83b51a6f5fc839dea0ecec74947637802a579fa9841930a25a0bcec11"
+    print("bb HashConsistencyCheck vector:", ok)
+    sys.exit(bad > 0 or not ok)

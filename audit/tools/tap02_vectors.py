@@ -21,4 +21,5 @@ print("valid rows:", n, "mismatch:", bad)
 for c in v["illFormed"]:
     try: gs = parse(c["netlist"])
     except AssertionError: print("not expressible as NAND words:", c["name"]); continue
-    acc = any(go(gs, c["nIn"], c["nOut"], 0, y) for y in range(4)); print("ill-formed", c["name"], "ACCEPTED" if acc else "rejected")
+    acc = any(go(gs, c["nIn"], c["nOut"], 0, y) for y in range(4)); print("ill-formed", c["name"], "ACCEPTED" if acc else "rejected"); bad += acc
+sys.exit(bad > 0 or n != 262)
