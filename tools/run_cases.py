@@ -150,6 +150,7 @@ def main():
         pdir.mkdir(exist_ok=True)
         p, dt, rss = run(["bb", "prove", "-t", "evm",
                            "-b", str(CIRC / "target" / "private_tap.json"),
+                           "-k", str(vk_dir / "vk"),
                            "-w", str(CIRC / "target" / f"{name}_good.gz"),
                            "-o", str(pdir)], CIRC, timed=f"{name}_prove")
         assert p.returncode == 0, p.stderr[-2000:]
