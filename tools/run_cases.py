@@ -78,7 +78,7 @@ def netlist(g, n_in, n_out, rng):
 def main():
     rng = random.Random(20261225)
     # the verifier is generated once from the compiled circuit
-    p, dt, _ = run(["nargo", "compile", "-p", "private_tap"], CIRC)
+    p, dt, _ = run(["nargo", "compile"], CIRC)
     assert p.returncode == 0, p.stderr[-2000:]
     tv = subprocess.run(["bb", "--version"], capture_output=True, text=True)
     summary["tools"]["bb"] = tv.stdout.strip()
