@@ -46,8 +46,10 @@ export interface TickResult {
  * that specific sub-case rests on the source-code + bytecode-selector
  * evidence alone, not an end-to-end live match.
  *
- * REF gates are not executed here - flatten them first (not implemented in
- * Phase 1; FabX submissions forbid REF anyway per BUILD.md section 3).
+ * REF gates are not executed here - this simulator does not implement REF.
+ * On chain, REF gates do execute: the referenced circuit runs as a sub-call
+ * and its gates cost eval gas. BUILD.md section 3 marks REF as ineligible for
+ * FabX PoD scoring; that is a scoring rule, not a ban on REF in submissions.
  */
 export function evalTick(nl: Netlist, inputBits: number[], state: LatchState): TickResult {
   if (inputBits.length !== nl.nIn) {
