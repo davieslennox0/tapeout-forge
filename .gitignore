@@ -22,3 +22,4 @@ tap-verifier/cache/
 tap-verifier/lib/
 tap-verifier/src/HonkVerifier.sol
 tap-verifier/test/fixtures/*/proof
+__pycache__/
