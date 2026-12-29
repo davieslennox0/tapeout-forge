@@ -291,7 +291,7 @@ function saveSecretFile(): void {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   secretKept = true;
-  say('hide-out', 'Secret file downloaded. If nothing downloaded, use Copy secret instead.');
+  say('hide-out', 'Tried to download the secret file. If nothing was saved, use Copy secret instead.');
   updateGate();
 }
 
@@ -414,9 +414,17 @@ async function makeProof(): Promise<void> {
   }
 }
 
+/** Step 1 of sending an answer: shows the in-page confirmation. Nothing is sent until "Send it". */
+function askAnswerConfirm(): void {
+  if (!lastProof) throw new PlainError('Make the proof first.');
+  $('ans-confirm-text').textContent = `This makes the answer ${lastProof.y} public, even if the transaction fails.`;
+  $('ans-confirm').hidden = false;
+  say('ans-out', 'Confirm below to send the answer, or cancel.');
+}
+
+/** Step 2: the person chose "Send it". */
 async function sendAnswer(): Promise<void> {
   if (!lastProof) throw new PlainError('Make the proof first.');
-  if (!window.confirm(`Sending makes the answer (${lastProof.y}) public, even if the transaction fails. Send it?`)) return;
   const data = encodeSubmit(lastProof.id, lastProof.y, lastProof.proof);
   const answeredId = lastProof.id;
   await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Answer', 'ans-out', () => ({ kind: 'answer', id: answeredId }));
@@ -498,7 +506,15 @@ function wire(): void {
   on('reg-go', 'reg-out', register);
   on('ask-go', 'ask-out', ask);
   on('ans-prove', 'ans-out', makeProof);
-  on('ans-send', 'ans-out', sendAnswer);
+  on('ans-send', 'ans-out', askAnswerConfirm);
+  on('ans-confirm-yes', 'ans-out', () => {
+    $('ans-confirm').hidden = true;
+    return sendAnswer();
+  });
+  on('ans-confirm-no', 'ans-out', () => {
+    $('ans-confirm').hidden = true;
+    say('ans-out', 'Not sent. Nothing was sent.');
+  });
   on('check-go', 'check-out', check);
   on('look-go', 'look-out', lookup);
   $('copy-link').addEventListener('click', () => void copyText(location.href, 'copy-link-out', 'Link'));
