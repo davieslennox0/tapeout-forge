@@ -11,7 +11,7 @@ Forgeout optimizes NAND/LATCH circuits on X Layer, proves the result equivalent,
 
 - **Public circuit benchmark:** all 14 real logic circuits from the public 39-circuit X Layer set proven equivalent; 6 got smaller - ~1.04M gas/step saved in total; largest 5,996 → 5,584 gates. ([benchmarks/fourier39](benchmarks/fourier39))
 - **Proofs in seconds:** two circuits (#3, #9) that SAT solvers couldn't finish in hours were proven equivalent by a structural certificate, checked by an independent verifier.
-- **FabX replay:** of the 46 FabX tasks with a complete spec, Forgeout beats the reference on 22 (ties 11, loses 13) - e.g. GC-012 cost 496,000 → 28,672. Every beat independently re-verified by a separate, from-scratch, offline tool (22/22 tasks, 25,856 output-bit comparisons, 0 mismatches).
+- **FabX replay:** of the 46 FabX tasks with a complete spec, Forgeout beats the reference on 22 (ties 11, loses 13) with `yosys-abc` installed; without it, 7 beat, 10 tie, 29 lose (reruns: docs/FABX-REPLAY-RERUN-*.md). e.g. GC-012 cost 496,000 → 28,672. Every beat independently re-verified by a separate, from-scratch, offline tool (22/22 tasks, 25,856 output-bit comparisons, 0 mismatches).
 - **Live onchain:** ForgeRegistry on X Layer (`0xD304…A06F`), 5 showcase circuits taped out and registered (docs/TAPEOUTS.md).
 - **Path to silicon:** GC-012 exported to a real 34-cell Sky130 GDS, passing 15/15 Tiny Tapeout precheck checks ([CI run](https://github.com/davieslennox0/maj3-silicon-spike/actions/runs/40386501894)). Not fabricated.
 - **For the ecosystem:** the frontend is also served fully onchain via TapeOut DeWEB, published with `deweb-publish` - the first open-source DeWEB publisher ([tools/deweb-publish](tools/deweb-publish)).
@@ -80,7 +80,7 @@ is validated.
   bit independently and re-verifies the combined result; the CLI does not do this.
 - **No proven-exact synthesis above 3 inputs.** Above `nIn=3`, optimization is heuristic
   (ABC- or Shannon-decomposition-based), not provably minimal; 13 of the 46 FabX tasks still lose
-  outright.
+  outright with `yosys-abc` installed (29 without it).
 - **FabX's reward math is opaque.** Its hidden reward variables (F, K_task, n, m) remain publicly
   undefined, so no real $FAB payout can be predicted - this tool only ever reports C (cost) and q
   (improvement ratio).

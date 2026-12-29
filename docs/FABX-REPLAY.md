@@ -2,6 +2,11 @@
 
 Scope: the 46 tasks 1c.1 proved have a COMPLETE deterministic spec (comb, nIn<=8; see docs/VECTOR-SPEC-CHECK.md). The other 54 (8 wide-input combinational tasks with 9 to 18 inputs + all 46 sequential) are excluded - sampled vectors only, fitting them would be overfitting per BUILD.md's explicit rule. Convention: WITH 2*nOut buffer gates and +2 depth (resolved from Task 8's real Cref=1728 in Phase 1b/1c). Every "beat" below is independently re-derived and bit-compared against the real fetched vectors before being counted, not trusted from optimize()'s own internal check.
 
+> **Measured with yosys-abc installed.** The counts below are the published run. Its PATH was not recorded; its counts are close to the with-ABC rerun below and far from the without-ABC one.
+> Reruns of the same code on `origin/main` (2026-12-29): with `yosys-abc` installed, beat 23 / tie 12 / lose 11
+> ([FABX-REPLAY-RERUN-WITH-ABC.md](FABX-REPLAY-RERUN-WITH-ABC.md)); without it, beat 7 / tie 10 / lose 29
+> ([FABX-REPLAY-RERUN-WITHOUT-ABC.md](FABX-REPLAY-RERUN-WITHOUT-ABC.md)). The published table was not edited.
+
 **Counts**: beat 22 / tie 11 / lose 13 / skip 0 (of 46 attempted). At the 4x q-cap: 1/46. Median q: 1.000.
 
 ## Top 10 margins (Cref/bestC, descending - biggest beats first)
