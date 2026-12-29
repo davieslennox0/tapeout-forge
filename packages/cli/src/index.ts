@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import {
   parse as parseNetlist,
@@ -20,6 +22,14 @@ import { X_LAYER_COST } from "../../../config/cost.js";
 import { X_LAYER } from "../../../config/chains.js";
 import { verifyOnchain } from "@forgeout/chain";
 import { toTtskyWrapper, REQUIRED_SILICON_WORDING } from "@forgeout/silicon";
+
+// Runtime data. The npm bundle (dist/forgeout.mjs) ships its data in ./data next to it, so the CLI
+// works from any folder. From a clone, the same files are read from their source locations.
+function dataFile(name: string, sourceRelative: string): string {
+  const bundled = fileURLToPath(new URL(`./data/${name}`, import.meta.url));
+  if (existsSync(bundled)) return bundled;
+  return fileURLToPath(new URL(sourceRelative, import.meta.url));
+}
 
 interface Args {
   file?: string;
@@ -55,27 +65,27 @@ function parseArgs(argv: string[]): Args {
     else if (a === "--gas-fixed") args.gasFixed = Number(next());
     else if (a === "--gas-per-gate") args.gasPerGate = Number(next());
     else if (!a.startsWith("--")) args.file = a;
-    else throw new Error(`forge optimize: unknown flag ${a}`);
+    else throw new Error(`forgeout optimize: unknown flag ${a}`);
   }
   return args;
 }
 
 function loadTarget(args: Args): { nIn: number; tt: bigint; before?: Netlist } {
-  if (!args.file) throw new Error("forge optimize: missing <file>");
+  if (!args.file) throw new Error("forgeout optimize: missing <file>");
   const content = readFileSync(args.file, "utf8").trim();
   if (args.format === "expr") {
     const { vars, rows } = exprToRows(content);
     return { nIn: vars.length, tt: fromRows(rows) };
   }
   if (args.format === "csv") {
-    if (args.nin === undefined) throw new Error("forge optimize: --nin required for --format csv");
+    if (args.nin === undefined) throw new Error("forgeout optimize: --nin required for --format csv");
     const rows = content.split(/\r?\n/).filter((l) => l.length > 0).map((l) => (l.trim() === "1" ? 1 : 0));
-    if (rows.length !== 1 << args.nin) throw new Error(`forge optimize: csv has ${rows.length} rows, expected ${1 << args.nin}`);
+    if (rows.length !== 1 << args.nin) throw new Error(`forgeout optimize: csv has ${rows.length} rows, expected ${1 << args.nin}`);
     return { nIn: args.nin, tt: fromRows(rows) };
   }
   if (args.format === "netlist") {
     if (args.nin === undefined || args.nout === undefined) {
-      throw new Error("forge optimize: --nin and --nout required for --format netlist");
+      throw new Error("forgeout optimize: --nin and --nout required for --format netlist");
     }
     const bytes = Uint8Array.from(Buffer.from(content.replace(/^0x/i, ""), "hex"));
     const before = parseNetlist(bytes, args.nin, args.nout);
@@ -83,7 +93,7 @@ function loadTarget(args: Args): { nIn: number; tt: bigint; before?: Netlist } {
     return { nIn: args.nin, tt: fromRows(rows), before };
   }
   // default: hex truth table
-  if (args.nin === undefined) throw new Error("forge optimize: --nin required for --format hex");
+  if (args.nin === undefined) throw new Error("forgeout optimize: --nin required for --format hex");
   return { nIn: args.nin, tt: parseHex(args.nin, content) };
 }
 
@@ -122,7 +132,7 @@ function parseVerifyArgs(argv: string[]): VerifyArgs {
     } else if (a === "--netlist-hex") args.netlistHex = next();
     else if (a === "--nin") args.nin = Number(next());
     else if (a === "--nout") args.nout = Number(next());
-    else throw new Error(`forge verify-onchain: unknown flag ${a}`);
+    else throw new Error(`forgeout verify-onchain: unknown flag ${a}`);
   }
   return args;
 }
@@ -130,12 +140,12 @@ function parseVerifyArgs(argv: string[]): VerifyArgs {
 async function runVerifyOnchain(argv: string[]) {
   const args = parseVerifyArgs(argv);
   if (!args.processor || args.id === undefined || !args.inputs) {
-    throw new Error("forge verify-onchain: --processor, --id and --inputs are required");
+    throw new Error("forgeout verify-onchain: --processor, --id and --inputs are required");
   }
   let localNetlist: Netlist | null = null;
   if (args.netlistHex) {
     if (args.nin === undefined || args.nout === undefined) {
-      throw new Error("forge verify-onchain: --nin and --nout required with --netlist-hex");
+      throw new Error("forgeout verify-onchain: --nin and --nout required with --netlist-hex");
     }
     const content = readFileSync(args.netlistHex, "utf8").trim().replace(/^0x/i, "");
     localNetlist = parseNetlist(Uint8Array.from(Buffer.from(content, "hex")), args.nin, args.nout);
@@ -147,11 +157,11 @@ async function runVerifyOnchain(argv: string[]) {
   console.log(`note: ${result.note}`);
 }
 
-// --- forge replay: print the committed FabX replay summary (docs/FABX-REPLAY.md). Read-only,
+// --- forgeout replay: print the committed FabX replay summary (docs/FABX-REPLAY.md). Read-only,
 // no network - the numbers come from the already-verified table, not a live re-run (for a
 // live re-run see packages/core/scripts/fabx-replay-v2.ts in the README). ---
 function runReplay() {
-  const md = readFileSync("docs/FABX-REPLAY.md", "utf8");
+  const md = readFileSync(dataFile("FABX-REPLAY.md", "../../../docs/FABX-REPLAY.md"), "utf8");
   const countsLine = md.match(/\*\*Counts\*\*:.*$/m);
   console.log(countsLine ? countsLine[0].replace(/\*\*/g, "") : "(counts line not found)");
   console.log();
@@ -164,10 +174,10 @@ function runReplay() {
     const [, , name, nIn, nOut, Cref, bestC, q, objective, verdict] = r;
     console.log(`task ${id.padStart(3)} (${name}): ${nIn}/${nOut} Cref=${Cref} bestC=${bestC} q=${q} obj=${objective} ${verdict}`);
   }
-  if (rows.length === 0) console.log("(no table rows parsed - check docs/FABX-REPLAY.md's format)");
+  if (rows.length === 0) console.log("(no table rows parsed - check the replay data file's format)");
 }
 
-// --- forge calldata: dry-run only. Builds real tapeout(bytes,uint32,uint32) calldata for a
+// --- forgeout calldata: dry-run only. Builds real tapeout(bytes,uint32,uint32) calldata for a
 // netlist hex via `cast calldata` (Foundry must be on PATH - this never sends anything, it
 // only ABI-encodes bytes for you to inspect or hand to your own signer). ---
 function runCalldata(argv: string[]) {
@@ -182,10 +192,10 @@ function runCalldata(argv: string[]) {
     else if (a === "--nin") nin = Number(next());
     else if (a === "--nout") nout = Number(next());
     else if (!a.startsWith("--")) hex = readFileSync(a, "utf8").trim();
-    else throw new Error(`forge calldata: unknown flag ${a}`);
+    else throw new Error(`forgeout calldata: unknown flag ${a}`);
   }
   if (!hex || nin === undefined || nout === undefined) {
-    throw new Error("forge calldata: --netlist-hex <hex or file> --nin N --nout M are required");
+    throw new Error("forgeout calldata: --netlist-hex <hex or file> --nin N --nout M are required");
   }
   if (!hex.startsWith("0x")) hex = "0x" + hex;
   let calldata: string;
@@ -194,12 +204,12 @@ function runCalldata(argv: string[]) {
       encoding: "utf8",
     }).trim();
   } catch {
-    throw new Error("forge calldata: `cast` (Foundry) not found on PATH - install Foundry to use this command (https://getfoundry.sh)");
+    throw new Error("forgeout calldata: `cast` (Foundry) not found on PATH - install Foundry to use this command (https://getfoundry.sh)");
   }
   console.log(`calldata (never sent - dry run only): ${calldata}`);
 }
 
-// --- forge export-silicon: writes a ready-to-push repo directory (src/, info.yaml, README with
+// --- forgeout export-silicon: writes a ready-to-push repo directory (src/, info.yaml, README with
 // the required limitation wording) for one netlist, via packages/silicon. Never pushes, never
 // submits, never pays - it only writes local files and prints next steps for the owner to do
 // manually (BUILD.md 4.4 / Phase 4 rules). ---
@@ -218,23 +228,23 @@ function runExportSilicon(argv: string[]) {
     else if (a === "--slug") slug = next();
     else if (a === "--out") outDir = next();
     else if (!a.startsWith("--")) target = a;
-    else throw new Error(`forge export-silicon: unknown flag ${a}`);
+    else throw new Error(`forgeout export-silicon: unknown flag ${a}`);
   }
-  if (!target) throw new Error("forge export-silicon: missing <netlist-hex-file|task-id>");
+  if (!target) throw new Error("forgeout export-silicon: missing <netlist-hex-file|task-id>");
 
   let nl: Netlist;
   if (/^\d+$/.test(target)) {
     // task ID: look up in the committed task-bank snapshot (packages/core/scripts/tasks.json).
-    const snapshot = JSON.parse(readFileSync(new URL("../../core/scripts/tasks.json", import.meta.url), "utf8"));
+    const snapshot = JSON.parse(readFileSync(dataFile("tasks.json", "../../core/scripts/tasks.json"), "utf8"));
     const task = snapshot.tasks.find((t: any) => t.id === Number(target));
-    if (!task) throw new Error(`forge export-silicon: task ${target} not found in packages/core/scripts/tasks.json`);
+    if (!task) throw new Error(`forgeout export-silicon: task ${target} not found in the bundled task bank`);
     const hex = task.netlistHex.replace(/^0x/i, "");
     const bytes = Uint8Array.from(Buffer.from(hex, "hex"));
     nl = parseNetlist(bytes, task.nIn, task.nOut);
     if (slug === "circuit") slug = `task${task.id}`;
   } else {
     if (nin === undefined || nout === undefined) {
-      throw new Error("forge export-silicon: --nin and --nout are required for a netlist-hex file");
+      throw new Error("forgeout export-silicon: --nin and --nout are required for a netlist-hex file");
     }
     const content = readFileSync(target, "utf8").trim().replace(/^0x/i, "");
     nl = parseNetlist(Uint8Array.from(Buffer.from(content, "hex")), nin, nout);
@@ -298,7 +308,7 @@ function runExportSilicon(argv: string[]) {
   console.log(`written to ${outDir}/ (src/, info.yaml, README.md) - nothing was pushed or submitted anywhere.`);
 }
 
-// --- forge verify: checks that two netlists compute the same function for every input, with the
+// --- forgeout verify: checks that two netlists compute the same function for every input, with the
 // existing checkEquivalence() from @forgeout/core (exhaustive, for up to 20 inputs). Combinational
 // NAND-only netlists only. Exit 0 = PASS, 1 = FAIL (outputs differ, or nIn/nOut differ),
 // 2 = bad arguments, unreadable or malformed input, or a netlist that is not supported.
@@ -306,7 +316,7 @@ function runExportSilicon(argv: string[]) {
 class UsageError extends Error {}
 const VERIFY_MAX_INPUTS = 20;
 
-/** Reads one netlist: a JSON record ({ netlistHex, nIn, nOut }), or the hex text `forge optimize --out`
+/** Reads one netlist: a JSON record ({ netlistHex, nIn, nOut }), or the hex text `forgeout optimize --out`
  *  writes (then --nin and --nout are required). */
 function readVerifyNetlist(path: string, nin: number | undefined, nout: number | undefined): Netlist {
   let text: string;
@@ -362,16 +372,16 @@ function runVerify(argv: string[]) {
       const a = rest[i];
       const next = () => {
         const v = rest[++i];
-        if (v === undefined) throw new UsageError(`forge verify: ${a} needs a value`);
+        if (v === undefined) throw new UsageError(`forgeout verify: ${a} needs a value`);
         return v;
       };
       if (a === "--original") original = next();
       else if (a === "--optimized") optimized = next();
       else if (a === "--nin") nin = Number(next());
       else if (a === "--nout") nout = Number(next());
-      else throw new UsageError(`forge verify: unknown flag ${a}`);
+      else throw new UsageError(`forgeout verify: unknown flag ${a}`);
     }
-    if (!original || !optimized) throw new UsageError("forge verify: --original and --optimized are required");
+    if (!original || !optimized) throw new UsageError("forgeout verify: --original and --optimized are required");
     const orig = readVerifyNetlist(original, nin, nout);
     const opt = readVerifyNetlist(optimized, nin, nout);
 
@@ -380,12 +390,12 @@ function runVerify(argv: string[]) {
       const bad = nl.gates.find((g) => g.kind !== "NAND");
       if (bad) {
         throw new UsageError(
-          `not supported: the ${label} netlist has ${bad.kind} gates; forge verify covers combinational NAND-only netlists`
+          `not supported: the ${label} netlist has ${bad.kind} gates; forgeout verify covers combinational NAND-only netlists`
         );
       }
       if (nl.nIn > VERIFY_MAX_INPUTS) {
         throw new UsageError(
-          `not supported: the ${label} netlist has ${nl.nIn} inputs; forge verify covers up to ${VERIFY_MAX_INPUTS}`
+          `not supported: the ${label} netlist has ${nl.nIn} inputs; forgeout verify covers up to ${VERIFY_MAX_INPUTS}`
         );
       }
     }
@@ -427,24 +437,24 @@ function runVerify(argv: string[]) {
 }
 
 const USAGE =
-  "forge - TapeOut circuit compiler/optimizer/replay/dry-run/silicon-export CLI\n\n" +
+  "forgeout - TapeOut circuit compiler/optimizer/replay/dry-run/silicon-export CLI\n\n" +
   "usage:\n" +
-  "  forge optimize <file> --format hex|csv|expr|netlist [--nin N] [--nout N] --objective area|depth|balanced [--cref N] [--count-buffers] [--out path]\n" +
-  "  forge verify-onchain --processor <addr> --id <n> --inputs <hex> [--netlist-hex <file> --nin N --nout N]\n" +
-  "  forge verify --original <file> --optimized <file> [--nin N --nout M]\n" +
+  "  forgeout optimize <file> --format hex|csv|expr|netlist [--nin N] [--nout N] --objective area|depth|balanced [--cref N] [--count-buffers] [--out path]\n" +
+  "  forgeout verify-onchain --processor <addr> --id <n> --inputs <hex> [--netlist-hex <file> --nin N --nout N]\n" +
+  "  forgeout verify --original <file> --optimized <file> [--nin N --nout M]\n" +
   "      (checks two netlists compute the same function, up to 20 inputs, combinational NAND-only;\n" +
-  "       JSON {netlistHex,nIn,nOut} or hex text from forge optimize --out; --nin/--nout for hex files;\n" +
+  "       JSON {netlistHex,nIn,nOut} or hex text from forgeout optimize --out; --nin/--nout for hex files;\n" +
   "       exit 0 = PASS, 1 = FAIL, 2 = bad input or not supported)\n" +
-  "  forge replay\n" +
-  "  forge calldata <file-or-hex> --nin N --nout M   (dry-run only - never sends a transaction)\n" +
-  "  forge export-silicon <task-id|netlist-hex-file> [--nin N --nout M] [--slug name] [--out dir]\n" +
+  "  forgeout replay\n" +
+  "  forgeout calldata <file-or-hex> --nin N --nout M   (dry-run only - never sends a transaction)\n" +
+  "  forgeout export-silicon <task-id|netlist-hex-file> [--nin N --nout M] [--slug name] [--out dir]\n" +
   "      (writes a local repo directory only - never pushes, never submits, never pays)\n\n" +
   "examples:\n" +
-  '  forge optimize circuit.expr --format expr --objective area --cref 1728\n' +
-  "  forge verify-onchain --processor 0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355 --id 65 --inputs 0x07\n" +
-  "  forge replay\n" +
-  "  forge calldata netlist.hex --nin 4 --nout 1\n" +
-  "  forge export-silicon 12 --slug gc012\n\n" +
+  '  forgeout optimize circuit.expr --format expr --objective area --cref 1728\n' +
+  "  forgeout verify-onchain --processor 0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355 --id 65 --inputs 0x07\n" +
+  "  forgeout replay\n" +
+  "  forgeout calldata netlist.hex --nin 4 --nout 1\n" +
+  "  forgeout export-silicon 12 --slug gc012\n\n" +
   "exit codes: 0 on success (and on `verified: true` / all tasks OK); 1 on any error, bad input, or " +
   "a verification/equivalence failure, or an export-silicon refusal. Nothing here ever sends a real " +
   "transaction or submits/pays for fabrication - verify-onchain and calldata are read-only/dry-run " +

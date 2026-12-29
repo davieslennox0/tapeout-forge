@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "bin": {
-    "forge": "src/index.ts"
+    "forgeout": "src/index.ts"
   },
   "dependencies": {
     "@forgeout/core": "workspace:*",

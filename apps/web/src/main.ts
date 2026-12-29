@@ -1,5 +1,5 @@
 // 3.1: static app, TS engine runs entirely in the browser (no backend). Mirrors
-// packages/cli's `forge optimize` logic (see docs/NEW.md) so the two stay consistent.
+// packages/cli's `forgeout optimize` logic (see docs/NEW.md) so the two stay consistent.
 // Restyled per the approved design mockup; all real engine calls below are unchanged
 // from the pre-redesign version, only the DOM output is restructured.
 import {

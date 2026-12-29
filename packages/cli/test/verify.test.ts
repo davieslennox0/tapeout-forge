@@ -128,7 +128,7 @@ describe("forge verify: refusals and bad input", () => {
     writeFileSync(hex, "0x00000002000002\n"); // one NAND gate, valid for nIn = 21
     const r = verify(["--original", hex, "--optimized", hex, "--nin", "21", "--nout", "1"]);
     expect(r.code).toBe(2);
-    expect(r.err).toMatch(/not supported: .* 21 inputs; forge verify covers up to 20/);
+    expect(r.err).toMatch(/not supported: .* 21 inputs; forgeout verify covers up to 20/);
     expect(r.out).not.toMatch(/PASS/);
   });
 
