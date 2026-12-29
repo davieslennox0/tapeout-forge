@@ -10,3 +10,6 @@ contracts/lib/
 apps/web/src/data/gallery.json
 deweb-manifest.json
 .deweb-cpu-cache.json
+contracts/private-tap/lib/
+contracts/private-tap/out/
+contracts/private-tap/cache/
