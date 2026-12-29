@@ -81,7 +81,8 @@ self.onmessage = async (ev: MessageEvent<ProveRequest>) => {
     const reply: ProveReply = { id, type: 'done', proof, publicInputs, vk };
     post(reply, [proof.buffer as ArrayBuffer, vk.buffer as ArrayBuffer]);
   } catch (err) {
-    console.error('prover failed:', String((err as Error)?.message ?? err).slice(0, 200));
+    // Never log the error text: it can contain an input value. The kind is enough to diagnose.
+    console.error('prover failed:', classifyProveError(err));
     post({ id, type: 'error', kind: classifyProveError(err) });
   }
 };

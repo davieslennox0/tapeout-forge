@@ -66,8 +66,30 @@
   <p class="muted" style="max-width:760px">Hide a netlist: only its commitment goes on chain. Anyone can ask about an input,
     and only you can answer, with a proof that the answer comes from the hidden netlist. Keep the secret file safe.</p>
 
-  <section class="panel" id="sec-hide" style="margin-top:24px">
-    <h2 style="font-size:20px;margin-bottom:8px">1. Hide</h2>
+  <section class="panel" id="sec-guide" style="margin-top:24px" aria-labelledby="guide-title">
+    <h2 id="guide-title" style="font-size:20px;margin-bottom:8px">Try it all</h2>
+    <ol style="margin:0;padding-left:22px;font-size:15px;line-height:1.7">
+      <li>Hide a netlist (step 1).</li>
+      <li>Save the secret: download it, copy it, or both. Keep it somewhere safe.</li>
+      <li>Register the commitment (step 2). Tick “I saved it” first.</li>
+      <li>Ask a question about one input (step 2).</li>
+      <li>Answer it: make the proof, then send the answer (step 3).</li>
+    </ol>
+    <p class="muted" style="margin:12px 0 0;font-size:15px">One wallet can do all of this: it is the owner, the asker and the answerer. To ask as someone else, use a second wallet.
+      After a page reload, the secret is gone from the page: load your secret file, or paste it, before you answer.</p>
+  </section>
+
+  <section class="panel" id="sec-nowallet" style="margin-top:20px" hidden aria-labelledby="nowallet-title">
+    <h2 id="nowallet-title" style="font-size:20px;margin-bottom:8px">No wallet found</h2>
+    <p id="nowallet-text" class="muted" style="font-size:15px"></p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px">
+      <button type="button" class="btn" id="copy-link">Copy link to this page</button>
+    </div>
+    <p id="copy-link-out" aria-live="polite" style="margin-top:10px"></p>
+  </section>
+
+  <section class="panel" id="sec-hide" style="margin-top:20px" aria-labelledby="hide-title">
+    <h2 id="hide-title" style="font-size:20px;margin-bottom:8px">1. Hide</h2>
     <p class="muted" style="font-size:15px">Paste a NAND-only netlist (hex or JSON) with up to 16 inputs, 8 outputs and 128 gates, or make a random example.
       The netlist and salt stay in this tab.</p>
     <textarea id="hide-text" rows="4" class="mono" style="width:100%;margin-top:10px" aria-label="Netlist to hide"></textarea>
@@ -78,59 +100,91 @@
       <button type="button" class="btn" id="hide-example">Make a random example</button>
     </div>
     <p id="hide-out" aria-live="polite" style="margin-top:12px"></p>
-    <div id="hide-save" hidden style="margin-top:12px">
-      <p><strong>Keep this file.</strong> It is the only copy of the secret. Losing it means you cannot answer any more questions.</p>
-      <button type="button" class="btn" id="save-go">Save secret file</button>
-      <label style="display:block;margin-top:12px">Or load a saved secret file: <input id="load-file" type="file" accept="application/json"></label>
+
+    <div id="hide-save" hidden style="margin-top:16px;border-top:1px solid var(--border);padding-top:16px">
+      <p><strong>Keep the secret.</strong> It is the only copy. Losing it means you cannot answer any more questions.
+        Save it as a file, or copy it and store it somewhere safe. Downloads sometimes fail inside wallet browsers, so copying is there too.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <button type="button" class="btn" id="save-go">Save secret file</button>
+        <button type="button" class="btn" id="copy-secret">Copy secret</button>
+      </div>
+    </div>
+
+    <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:16px;display:flex;flex-direction:column;gap:12px">
+      <label style="display:block">Load secret file <input id="load-file" type="file" accept="application/json"></label>
+      <label style="display:block">Or paste the secret
+        <textarea id="paste-text" rows="3" class="mono" style="width:100%;margin-top:6px" aria-label="Pasted secret"></textarea>
+      </label>
+      <div><button type="button" class="btn" id="use-paste">Use pasted secret</button></div>
     </div>
   </section>
 
-  <section class="panel" id="sec-wallet" style="margin-top:20px">
-    <h2 style="font-size:20px;margin-bottom:8px">2. Register and ask</h2>
+  <section class="panel" id="sec-wallet" style="margin-top:20px" aria-labelledby="wallet-title">
+    <h2 id="wallet-title" style="font-size:20px;margin-bottom:8px">2. Register and ask</h2>
     <p class="muted" style="font-size:15px">Uses your wallet on X Layer testnet. Every transaction is simulated first.
       Get testnet OKB from the <a href="https://web3.okx.com/xlayer/faucet">faucet</a>.</p>
-    <div style="margin-top:10px"><button type="button" class="btn" id="wallet-connect">Connect wallet</button> <span id="wallet-state" class="muted"></span></div>
+    <div style="margin-top:10px"><button type="button" class="btn" id="wallet-connect">Connect wallet</button> <span id="wallet-state" class="muted" aria-live="polite"></span></div>
+    <p id="wallet-out" aria-live="polite" style="margin-top:8px"></p>
+
+    <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:16px">
+      <label style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--text)">
+        <input id="saved-check" type="checkbox"> I saved it
+      </label>
+      <p class="muted" id="reg-gate" style="font-size:14px;margin:6px 0 0"></p>
+    </div>
     <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px">
-      <label>Allowed asker (blank = anyone) <input id="reg-asker" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
+      <label style="flex:1 1 260px">Allowed asker (blank = anyone) <input id="reg-asker" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
       <label>Answer window <select id="reg-window">
         <option value="600">10 minutes</option><option value="3600" selected>1 hour</option><option value="86400">1 day</option><option value="604800">7 days</option>
       </select></label>
-      <button type="button" class="btn" id="reg-go">Register commitment</button>
+      <button type="button" class="btn" id="reg-go" disabled>Register commitment</button>
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px">
-      <label>Owner <input id="ask-owner" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
-      <label>Commitment <input id="ask-commit" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
+    <p id="reg-out" aria-live="polite" style="margin-top:12px"></p>
+
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:20px">
+      <label style="flex:1 1 260px">Owner <input id="ask-owner" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
+      <label style="flex:1 1 260px">Commitment <input id="ask-commit" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
       <label>Input x <input id="ask-x" type="number" min="0" value="0" style="width:90px"></label>
       <button type="button" class="btn" id="ask-go">Ask</button>
     </div>
-    <p id="chain-out" aria-live="polite" style="margin-top:12px"></p>
+    <p id="ask-out" aria-live="polite" style="margin-top:12px"></p>
+    <div id="ask-id-box" style="margin-top:8px"></div>
   </section>
 
-  <section class="panel" id="sec-answer" style="margin-top:20px">
-    <h2 style="font-size:20px;margin-bottom:8px">3. Answer</h2>
+  <section class="panel" id="sec-answer" style="margin-top:20px" aria-labelledby="answer-title">
+    <h2 id="answer-title" style="font-size:20px;margin-bottom:8px">3. Answer</h2>
     <p class="muted" style="font-size:15px">The proof is made in a separate worker and freed afterwards. Sending the answer makes it public, even if the transaction fails.</p>
     <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px">
-      <label>Question id <input id="ans-id" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
+      <label style="flex:1 1 260px">Question id <input id="ans-id" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
       <button type="button" class="btn" id="ans-prove">Make proof</button>
       <button type="button" class="btn" id="ans-send" disabled>Send answer</button>
     </div>
     <p id="ans-out" aria-live="polite" style="margin-top:12px"></p>
   </section>
 
-  <section class="panel" id="sec-check" style="margin-top:20px">
-    <h2 style="font-size:20px;margin-bottom:8px">4. Check</h2>
+  <section class="panel" id="sec-check" style="margin-top:20px" aria-labelledby="check-title">
+    <h2 id="check-title" style="font-size:20px;margin-bottom:8px">4. Check</h2>
     <p class="muted" style="font-size:15px">Checks the last proof made on this page. The first check downloads the verifier and setup data (about 16 MB).</p>
     <button type="button" class="btn" id="check-go" disabled>Check the proof</button>
     <p id="check-out" aria-live="polite" style="margin-top:12px"></p>
+  </section>
+
+  <section class="panel" id="sec-lookup" style="margin-top:20px" aria-labelledby="lookup-title">
+    <h2 id="lookup-title" style="font-size:20px;margin-bottom:8px">Look up a question</h2>
+    <p class="muted" style="font-size:15px">Enter a question id to see its input, answer, deadline and status. No wallet is needed; the lookup reads the testnet directly.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px">
+      <label style="flex:1 1 260px">Question id <input id="look-id" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
+      <button type="button" class="btn" id="look-go">Look up</button>
+    </div>
+    <div id="look-out" aria-live="polite" style="margin-top:12px"></div>
   </section>
 </main>
 
 
 <footer style="border-top:1px solid var(--border)">
   <div class="wrap" style="padding:28px 32px;display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;justify-content:space-between;font-size:14px">
-    <span class="dim">Forgeout · working name</span>
+    <span class="dim">Forgeout · Syketex Technologies</span>
     <button type="button" class="btn btn-small" data-report-problem>Report a problem</button>
-    <span class="dim">Built for X Layer TapeOut Accelerate</span>
   </div>
 </footer>
 
