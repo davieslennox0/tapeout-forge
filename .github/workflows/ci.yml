@@ -79,3 +79,20 @@ jobs:
           $TSX $CLI optimize packages/cli/test/fixtures/optimize-input.expr --format expr --objective depth --out "$W/orig.hex"
           $TSX $CLI optimize "$W/orig.hex" --format netlist --nin 6 --nout 1 --objective area --out "$W/opt.hex"
           $TSX $CLI verify --original "$W/orig.hex" --optimized "$W/opt.hex" --nin 6 --nout 1
+
+  # Pack, install and run the npm package (packages/forgeout) from an empty temp folder outside the
+  # repo, asserting exit codes. No secrets, no RPC, no fork-url. Node 20 is the minimum engine.
+  package-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: npm pack, install the tarball in a temp folder, run the CLI
+        run: bash packages/forgeout/scripts/smoke.sh

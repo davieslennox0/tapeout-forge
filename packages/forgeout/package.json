@@ -1,0 +1,37 @@
+{
+  "name": "forgeout",
+  "version": "0.1.0",
+  "description": "Forgeout CLI: optimize, verify and export TapeOut netlists from the command line",
+  "license": "Apache-2.0",
+  "homepage": "https://forgeout.xyz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/davieslennox0/tapeout-forge.git",
+    "directory": "packages/forgeout"
+  },
+  "bugs": {
+    "url": "https://github.com/davieslennox0/tapeout-forge/issues"
+  },
+  "type": "module",
+  "bin": {
+    "forgeout": "./dist/forgeout.mjs"
+  },
+  "files": [
+    "dist/forgeout.mjs",
+    "dist/data/",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_LICENSES.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepack": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

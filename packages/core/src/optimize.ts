@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { writeFileSync, readFileSync, unlinkSync, mkdtempSync } from "node:fs";
+import { writeFileSync, readFileSync, unlinkSync, mkdtempSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,8 +43,12 @@ function tryAbcCandidates(nl: Netlist): Netlist[] {
     const inPath = join(dir, "in.json");
     const outPath = join(dir, "out.json");
     writeFileSync(inPath, JSON.stringify({ nIn: nl.nIn, gates: nl.gates.map((g) => (g as NandGate)) }));
-    const scriptsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts");
-    execFileSync("python3", [join(scriptsDir, "abc_map.py"), inPath, outPath], { stdio: "ignore", timeout: 30_000 });
+    // The npm bundle ships abc_map.py and nand.genlib in ./data next to the bundle; from a clone
+    // they are in packages/core/scripts. The script finds nand.genlib next to itself.
+    const here = dirname(fileURLToPath(import.meta.url));
+    const bundled = join(here, "data", "abc_map.py");
+    const scriptPath = existsSync(bundled) ? bundled : join(here, "..", "scripts", "abc_map.py");
+    execFileSync("python3", [scriptPath, inPath, outPath], { stdio: "ignore", timeout: 30_000 });
     const raw = JSON.parse(readFileSync(outPath, "utf8")) as { flow: string; netlist: { nIn: number; gates: { a: number; b: number }[] } }[];
     return raw.map((r) => ({
       nIn: r.netlist.nIn,

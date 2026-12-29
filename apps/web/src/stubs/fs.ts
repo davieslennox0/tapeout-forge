@@ -10,3 +10,6 @@ export const writeFileSync = unavailable;
 export const readFileSync = unavailable;
 export const unlinkSync = unavailable;
 export const mkdtempSync = unavailable;
+// Added with the optional ABC helper lookup in packages/core/src/optimize.ts. Never true in the
+// browser, so the helper is never picked, and the ABC step is skipped as before.
+export const existsSync = (): boolean => false;

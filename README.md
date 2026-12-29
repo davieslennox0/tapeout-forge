@@ -39,7 +39,7 @@ python3 packages/core/scripts/verify_independent.py      # offline independent r
 pnpm --filter @forgeout/web build                        # static web app in apps/web/dist - same engine, no server
 ```
 
-The CLI is named `forge` in the usage text; it is unrelated to Foundry's `forge` binary. The web
+The CLI is named `forgeout` (npm package `forgeout`); it is unrelated to Foundry's `forge` binary. The web
 app's browser build has no native ABC binary, so `optimize()` falls back to its own
 exact-synthesis path there - the same fallback used anywhere ABC happens to be missing from
 `PATH`; the CLI is the only place ABC actually runs.
@@ -88,39 +88,39 @@ is validated.
 
 ## CLI
 
-`packages/cli` (`forge`; unrelated to Foundry's `forge` binary):
+`packages/cli` (`forgeout`; unrelated to Foundry's `forge` binary):
 
 ```
-forge optimize <file> --format hex|csv|expr|netlist [--nin N] [--nout N] --objective area|depth|balanced [--cref N] [--count-buffers] [--out path]
-forge verify --original <file> --optimized <file> [--nin N --nout M]   (proves two netlists compute the same function; see below)
-forge verify-onchain --processor <addr> --id <n> --inputs <hex> [--netlist-hex <file> --nin N --nout N]
-forge replay                                     (prints the committed table from docs/FABX-REPLAY.md; it does not re-run the optimizer)
-forge calldata <file-or-hex> --nin N --nout M      (dry-run only - never sends a transaction)
+forgeout optimize <file> --format hex|csv|expr|netlist [--nin N] [--nout N] --objective area|depth|balanced [--cref N] [--count-buffers] [--out path]
+forgeout verify --original <file> --optimized <file> [--nin N --nout M]   (proves two netlists compute the same function; see below)
+forgeout verify-onchain --processor <addr> --id <n> --inputs <hex> [--netlist-hex <file> --nin N --nout N]
+forgeout replay                                     (prints the committed table from docs/FABX-REPLAY.md; it does not re-run the optimizer)
+forgeout calldata <file-or-hex> --nin N --nout M      (dry-run only - never sends a transaction)
 ```
 
 Examples:
 ```
-forge optimize circuit.expr --format expr --objective area --cref 1728
-forge verify-onchain --processor 0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6 --id 65 --inputs 0x07
-forge verify --original packages/cli/test/fixtures/small-4in.original.json --optimized packages/cli/test/fixtures/small-4in.optimized.json
-forge replay
-forge calldata netlist.hex --nin 4 --nout 1
+forgeout optimize circuit.expr --format expr --objective area --cref 1728
+forgeout verify-onchain --processor 0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6 --id 65 --inputs 0x07
+forgeout verify --original packages/cli/test/fixtures/small-4in.original.json --optimized packages/cli/test/fixtures/small-4in.optimized.json
+forgeout replay
+forgeout calldata netlist.hex --nin 4 --nout 1
 ```
 
-Exit codes: 0 on success; 1 on any error or a verification/equivalence failure. `forge verify` uses 2 for bad or unsupported input (unreadable or malformed files, more than 20 inputs, LATCH/REF gates). `verify-onchain`
+Exit codes: 0 on success; 1 on any error or a verification/equivalence failure. `forgeout verify` uses 2 for bad or unsupported input (unreadable or malformed files, more than 20 inputs, LATCH/REF gates). `verify-onchain`
 and `calldata` are both read-only/dry-run - nothing here ever sends a real transaction.
 
-### `forge verify`
+### `forgeout verify`
 
 Proves that two netlists compute the same function for every input. It is the equivalence check
 from `@forgeout/core` (`checkEquivalence`, exhaustive truth-table comparison), so it accepts an
 optimized netlist that has a different structure from the original, such as one from
-`forge optimize`.
+`forgeout optimize`.
 
 Inputs (the same arguments for both files):
 - JSON records of the shape used in `benchmarks/fourier39/netlists/*.json`:
   `{ "netlistHex": "0x...", "nIn": N, "nOut": M }`.
-- The hex text that `forge optimize --out` writes. For these files, pass `--nin N --nout M`.
+- The hex text that `forgeout optimize --out` writes. For these files, pass `--nin N --nout M`.
 
 Output and exit codes:
 - `PASS: the two netlists compute the same function for every input (method=exhaustive, ...)`, exit 0.
@@ -146,7 +146,7 @@ same outputs as the original, for every output. This applies only to combination
 - Sequential netlists: LATCH and REF gates are refused with exit 2.
 - Anything about the chip: silicon export, fabrication, or whether a physical circuit behaves the same.
 - On-chain state. Nothing is read from a chain; the files are the netlists you pass in. Use
-  `forge verify-onchain` for what a processor is running (read-only).
+  `forgeout verify-onchain` for what a processor is running (read-only).
 
 In CI, the `verify-netlists` job in `.github/workflows/ci.yml` runs this offline against the fixtures
 in `packages/cli/test/fixtures` (valid pairs must PASS, tampered pairs must FAIL) and runs an
@@ -183,7 +183,7 @@ reads once the Service Worker gateway installs.
 
 ## Silicon export
 
-`forge export-silicon <task|netlist-hex>` turns a flat combinational TAP-02 netlist into real
+`forgeout export-silicon <task|netlist-hex>` turns a flat combinational TAP-02 netlist into real
 structural Verilog, wrapped in the Tiny Tapeout `ttsky` top-module shape (Sky130), written to a
 local repo directory. It never pushes, submits, or pays for anything itself - see docs/SILICON.md
 for exactly what is and is not claimed (including why LATCH export is refused, a real spec

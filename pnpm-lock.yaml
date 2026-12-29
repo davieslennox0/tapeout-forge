@@ -62,6 +62,12 @@ importers:
 
   packages/core: {}
 
+  packages/forgeout:
+    devDependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+
   packages/silicon:
     dependencies:
       '@forgeout/core':
