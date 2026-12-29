@@ -80,3 +80,15 @@ describe('verify: limits match the CLI', () => {
 function two3(): Netlist {
   return { nIn: 3, nOut: 1, gates: [{ kind: 'NAND', a: 2, b: 3 }] };
 }
+
+import { XOR_ORIGINAL, XOR_MATCHING, XOR_BROKEN } from './examples/xor-pairs.js';
+describe('verify: the XOR pairs on the page', () => {
+  it('PASSes the matching pair (4 NANDs against 5)', () => {
+    const r = verifyTexts({ text: JSON.stringify(XOR_ORIGINAL) }, { text: JSON.stringify(XOR_MATCHING) });
+    expect(r.status).toBe('PASS');
+  });
+  it('FAILs the broken pair with a counterexample', () => {
+    const r = verifyTexts({ text: JSON.stringify(XOR_ORIGINAL) }, { text: JSON.stringify(XOR_BROKEN) });
+    expect(r.status).toBe('FAIL');
+  });
+});
