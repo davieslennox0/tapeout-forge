@@ -222,3 +222,8 @@ docs/DEMO.md - docs/USER-STEPS.md - docs/NEW.md - docs/REUSED.md - docs/LIMITS.m
 ## License
 
 Apache License 2.0 (includes an explicit patent grant). See LICENSE and NOTICE. © 2026 Syketex Technologies.
+
+**Third-party data.** The task bank snapshot `packages/core/scripts/tasks.json` is FabX's data:
+source `https://api.fabx.tech/v1/pod/tasks/{id}/vectors?chainId=196` (captured 2026-10-18). It is not
+Forgeout's work, and the Apache-2.0 licence above does not cover it. FabX has not stated a licence
+for it in this repository, so confirm one before redistributing that file.
