@@ -45,6 +45,35 @@ Random example circuit (4 inputs, 1 output), real browser proof (8,000-byte proo
 - Tampered proof (one byte flipped inside the proof bytes), simulation only: **rejected** (`execution reverted`). Nothing was sent.
 - The secret and salt were not printed or stored; only the commitment is on chain.
 
+## Phone tests (real wallet, X Layer testnet)
+
+Both runs used Zerion's in-app browser on Android, with a VPN on. Every transaction below is from the tester's address
+`0xefe8706b04b5b3a7cf87cc474da3134015cb7296` to PrivateTap, and all six have status success. Read from the public RPC.
+Times are block timestamps (UTC), not how long the person spent on the phone.
+
+| Run | Step | Block | Time (UTC) | Tx | Gas used |
+|---|---|---|---|---|---|
+| 1 | Register | 50093454 | 13:51:31 | [0x8acc9a65be398cdad3d0a057d70f9fcf58c7f8565d9311e4e955a1c13eac4d02](https://www.okx.com/web3/explorer/xlayer-test/tx/0x8acc9a65be398cdad3d0a057d70f9fcf58c7f8565d9311e4e955a1c13eac4d02) | 48,547 |
+| 1 | Ask | 50093537 | 13:52:54 | [0x74e799010526762a9bddeb80dd1d89341ef65d7fbba637a609f749b2adc72255](https://www.okx.com/web3/explorer/xlayer-test/tx/0x74e799010526762a9bddeb80dd1d89341ef65d7fbba637a609f749b2adc72255) | 119,052 |
+| 1 | Answer | 50094444 | 14:08:01 | [0xe8f3de295f2f87fef630bbd4e46a971e81f2863e1db40f6a939799b92a09bfa9](https://www.okx.com/web3/explorer/xlayer-test/tx/0xe8f3de295f2f87fef630bbd4e46a971e81f2863e1db40f6a939799b92a09bfa9) | 2,498,419 |
+| 2 | Register | 50094731 | 14:12:48 | [0x856e7876d3f13d7bc72e46304375e6b9d55afe7f9c74bce268d1d7c407f3c344](https://www.okx.com/web3/explorer/xlayer-test/tx/0x856e7876d3f13d7bc72e46304375e6b9d55afe7f9c74bce268d1d7c407f3c344) | 48,547 |
+| 2 | Ask | 50094748 | 14:13:05 | [0xf72ddeb95321fd09e2cad0e95be24c8fb156bf0172383f3d4fb4c7937320465e](https://www.okx.com/web3/explorer/xlayer-test/tx/0xf72ddeb95321fd09e2cad0e95be24c8fb156bf0172383f3d4fb4c7937320465e) | 101,952 |
+| 2 | Answer | 50094773 | 14:13:30 | [0xe04996d59e95d358da62b28614dc2e70504d40652aec09ce3ac77d373c69908d](https://www.okx.com/web3/explorer/xlayer-test/tx/0xe04996d59e95d358da62b28614dc2e70504d40652aec09ce3ac77d373c69908d) | 2,498,239 |
+
+- Run 1 question id: `0x009edbd2cf7543ae3db1a7b592bd5a1fdc4e3e28c8a43551db7289d82e2a36e2`
+- Run 2 question id: `0x0054630a04b92c8f98978492cec69345f41edbb602396c18bc5b0d5923da6301`
+- Run 1 circuit: 3 inputs, 2 outputs. Run 2 circuit: 3 inputs, 2 outputs.
+- The tester's address has sent exactly these six transactions (nonce 6 on the read at the time of the lookup).
+
+### Setup help for testers
+
+- **Zerion (recommended, tested):** both runs above. Use the in-app browser with a VPN on. Add the testnet with the RPC in
+  the table below.
+- **MetaMask:** not tested.
+- **OKX Wallet (mobile): not working in our test.** That test was run without a VPN. Confirm was tapped on the approval
+  screen in OKX Wallet's built-in browser, but no transaction from that address reached the chain. Use Zerion until OKX
+  Wallet is retested.
+
 ## Known limits
 
 See `docs/LIMITS.md` (web app section): the truth-table optimizer gap, and the Private page limits (answers are public once sent; a lost secret means no more answers).
