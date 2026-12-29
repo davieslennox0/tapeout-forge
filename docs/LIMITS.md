@@ -32,3 +32,8 @@ Found in the pre-publication audit (2026-10-26); the registry is immutable, so t
 - The spend cap counts fees plus a worst-case gas reserve (mint + tape-out + register) and is checked before each tape-out is sent, against the budget left in the run; an unreadable cost or reserve aborts the run. `deploy-registry.sh` has a separate cap. The gas bounds come from measured runs (they are not guarantees), so the wallet balance is still the final limit.
 - `deploy-web.sh` and `finalize-release.sh` are operator-only: they edit the Caddy config of the host they run on and wipe a web root; both now validate their inputs.
 - `register.sh` has typed confirmation but no cap of its own; inside `go-live.sh` its gas is covered by the reserve.
+
+# Known limits (web app)
+
+- **Truth-table optimizer gap.** For CSV or hex input with area or balanced objectives, the browser optimizer does not run ABC, so it gives 8/10/12 gates on the small examples where the CLI (with yosys-abc) gives 3/6/12. Expression input passes the reference and gives 3/6/12 in the browser too. Fix later: a 4-input exact library, or ABC on the server. Not fixed in this version.
+- **Private page (testnet).** Answers are public once sent. A lost secret file means no more answers. The page holds the secret only in its own memory, so a reload needs the saved text pasted or loaded back.

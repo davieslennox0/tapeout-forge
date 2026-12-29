@@ -37,7 +37,6 @@
 </style>
 </head>
 <body>
-
 <header style="border-bottom:1px solid var(--border)">
   <div class="wrap" style="padding:18px 32px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 32px">
     <div style="display:flex;align-items:center;gap:12px">
@@ -52,6 +51,8 @@
       <a href="#silicon" style="color:var(--muted)">Silicon path</a>
       <a href="#limits" style="color:var(--muted)">Limits</a>
       <a href="verify.html" style="color:var(--muted)">Verify</a>
+      <a href="guess.html" style="color:var(--muted)">Guess the circuit (testnet)</a>
+      <a href="private.html" style="color:var(--muted)">Private (testnet)</a>
       <a href="benchmarks.html" style="color:var(--muted)">Benchmarks</a>
     </nav>
     <div style="display:flex;align-items:center;gap:12px">
@@ -60,7 +61,6 @@
     </div>
   </div>
 </header>
-
 <section class="wrap" style="padding:88px 32px 72px;display:flex;flex-wrap:wrap;gap:56px;align-items:center">
   <div style="flex:1 1 520px;min-width:0">
     <div class="mono" style="font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent);margin-bottom:20px">Circuit compiler for TapeOut</div>
@@ -105,7 +105,6 @@
     </div>
   </div>
 </section>
-
 <section id="how" style="border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--panel2)">
   <div class="wrap" style="padding:72px 32px">
     <h2 style="font-size:32px;margin-bottom:40px">From netlist to on-chain circuit in three steps</h2>
@@ -128,14 +127,12 @@
     </div>
   </div>
 </section>
-
 <section id="optimizer" class="wrap" style="padding:88px 32px 72px">
   <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:32px">
     <h2 style="font-size:32px">Optimize a circuit</h2>
     <p class="dim" style="margin:0;font-size:15px">Runs in your browser. Nothing is uploaded.</p>
   </div>
   <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:stretch">
-
     <div class="panel" style="flex:1 1 460px;min-width:0;display:flex;flex-direction:column;gap:20px">
       <div style="display:flex;flex-wrap:wrap;gap:16px">
         <div style="flex:1 1 220px"><label for="fmt">Input format</label>
@@ -167,26 +164,21 @@
         <button id="dl" type="button" class="btn" disabled>Download netlist hex</button>
       </div>
     </div>
-
     <div class="panel" style="flex:1 1 520px;min-width:0;display:flex;flex-direction:column;gap:16px">
       <div style="font-size:18px;font-weight:600">Result</div>
       <div id="out" class="mono" style="font-size:14px;white-space:pre-wrap;overflow-x:auto"></div>
     </div>
   </div>
 </section>
-
 <section id="checked" style="border-top:1px solid var(--border);background:var(--panel2)">
   <div class="wrap" style="padding:88px 32px 72px">
     <h2 style="font-size:32px;margin-bottom:12px">22 checked improvements</h2>
     <p class="muted" id="checked-intro" style="margin:0 0 32px;max-width:760px">Loading…</p>
-
     <div role="group" aria-label="Rows per page" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px" id="pager"></div>
-
     <div id="gallery" class="panel" style="padding:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch"></div>
     <p class="dim" style="margin:16px 0 0;font-size:14px">q = reference C ÷ our C, capped at 4. C = area × depth³ with two output buffers per output counted. Costs are never converted into reward amounts.</p>
   </div>
 </section>
-
 <section id="registry" class="wrap" style="padding:88px 32px 72px">
   <h2 style="font-size:32px;margin-bottom:32px">Registry and on-chain checks</h2>
   <div style="display:flex;flex-wrap:wrap;gap:24px">
@@ -208,7 +200,6 @@
     </div>
   </div>
 </section>
-
 <section id="silicon" style="border-top:1px solid var(--border)">
   <div class="wrap" style="padding:88px 32px 72px">
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-bottom:12px">
@@ -240,7 +231,6 @@
     </div>
   </div>
 </section>
-
 <section id="limits" style="border-top:1px solid var(--border);background:var(--panel2)">
   <div class="wrap" style="padding:72px 32px">
     <h2 style="font-size:32px;margin-bottom:12px">What Forgeout does not claim</h2>
@@ -254,7 +244,6 @@
     </div>
   </div>
 </section>
-
 <footer style="border-top:1px solid var(--border)">
   <div class="wrap" style="padding:28px 32px;display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;font-size:14px" class="dim">
     <span class="dim">Forgeout · Syketex Technologies</span>
@@ -262,7 +251,6 @@
     <a href="https://6-2-272.tapekit.org/" class="dim">Mirror on TapeOut DeWEB</a>
   </div>
 </footer>
-
 <script type="module" src="/src/main.ts"></script>
 <script type="module" src="/src/home.ts"></script>
 </body>

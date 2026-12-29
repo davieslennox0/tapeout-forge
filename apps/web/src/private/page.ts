@@ -1,0 +1,445 @@
+// The Private page (testnet). Hide, save, register, ask, answer, check, and look up a question.
+// Secrets live in this module's memory only, and as the text the person saves or copies. Never in storage,
+// never in a URL, never in a request other than the proof generation inside this tab.
+import {
+  checkSecretShape, checkPrivateLimits, computeCommitment, randomNetlist, randomSalt, buildProveInputs, evalSecretValue,
+  encodeRegister, encodeAsk, encodeSubmit, SecretShapeError, sendTransaction, ensureTestnet,
+  testnetAddParams, simulate, readQuestion, readAnswer, questionStatus, waitForReceipt, explorerTxUrl, plainError, PlainError,
+  encodeSecretFile, decodeSecretFile, checkSecretRecord, onAccountsChanged, onChainChanged,
+  type SecretNetlist, type Eip1193Provider, type WalletTxHash,
+} from '@forgeout/private';
+import { PRIVATE_TAP_ADDRESS, PRIVATE_CHAIN } from '../config.js';
+import { readNetlist } from '../verify-lib.js';
+import { installReportButtons, recordError, recordWalletTxHash } from '../report.js';
+import { proveInWorker, verifyInWorker, ProveError, type ProofResult } from './prover-client.js';
+
+const base = import.meta.env.BASE_URL;
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const ZERO = '0x0000000000000000000000000000000000000000';
+
+interface Secret { secret: SecretNetlist; salt: bigint; commit: bigint }
+interface LastProof extends ProofResult { id: bigint; y: number }
+
+// In memory only. Gone on reload; the saved text is the only copy.
+let secret: Secret | null = null;
+let secretKept = false; // saved (downloaded or copied), or restored from a file or paste
+let lastProof: LastProof | null = null;
+let account: string | null = null;
+let listening = false;
+
+const hex = (n: bigint) => '0x' + n.toString(16);
+const say = (id: string, text: string): void => {
+  $(id).textContent = text;
+};
+const notDeployed = () => PRIVATE_TAP_ADDRESS === '';
+const isMobile = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+/** The wallet, or a plain sentence saying there is none. */
+function provider(): Eip1193Provider {
+  const eth = (window as unknown as { ethereum?: Eip1193Provider }).ethereum;
+  if (!eth) throw new PlainError(isMobile()
+    ? 'No wallet in this browser. Open this page in your wallet’s browser (see the box at the top).'
+    : 'No wallet found. Install a browser wallet, then reload this page.');
+  return eth;
+}
+
+/** Shows an error where it happened, as a plain sentence. Raw error text is never logged or reported. */
+function fail(out: string, e: unknown): void {
+  const text = plainError(e);
+  recordError(text);
+  console.error('action failed:', (e as Error)?.name ?? 'error');
+  say(out, text);
+}
+
+/** Wires a button to an action. Any error goes to that section's output. */
+function on(button: string, out: string, action: () => unknown): void {
+  $(button).addEventListener('click', () => void Promise.resolve().then(action).catch((e) => fail(out, e)));
+}
+
+// ---------- wallet ----------
+function listen(p: Eip1193Provider): void {
+  const events = p as unknown as { on?: (name: string, fn: (...a: unknown[]) => void) => void };
+  if (listening || typeof events.on !== 'function') return;
+  listening = true;
+  events.on('accountsChanged', (accs) => {
+    const previous = account;
+    const r = onAccountsChanged(accs as string[]);
+    account = r.account;
+    // The owner field follows the wallet only if it still holds the previous account (not something typed).
+    const owner = $('ask-owner') as HTMLInputElement;
+    if (r.account && (owner.value === '' || owner.value === previous)) owner.value = r.account;
+    say('wallet-state', r.message);
+  });
+  events.on('chainChanged', (cid) => {
+    const r = onChainChanged(String(cid));
+    account = r.account;
+    say('wallet-state', r.message);
+  });
+}
+
+async function connect(): Promise<string> {
+  const p = provider();
+  const accounts = (await p.request({ method: 'eth_requestAccounts' })) as string[];
+  if (!accounts.length) throw new PlainError('The wallet did not give an account. Unlock it and try again.');
+  account = accounts[0];
+  await ensureTestnet(p, PRIVATE_CHAIN.chainIdHex, testnetAddParams(PRIVATE_CHAIN));
+  listen(p);
+  say('wallet-state', `Connected: ${account.slice(0, 6)}…${account.slice(-4)} on X Layer testnet`);
+  ($('ask-owner') as HTMLInputElement).value ||= account;
+  return account;
+}
+
+async function ensureAccount(): Promise<string> {
+  if (!account) return connect();
+  await ensureTestnet(provider(), PRIVATE_CHAIN.chainIdHex, testnetAddParams(PRIVATE_CHAIN));
+  return account;
+}
+
+function link(hash: WalletTxHash): string {
+  return `<a href="${explorerTxUrl(PRIVATE_CHAIN.explorer, hash)}" target="_blank" rel="noopener noreferrer">view on explorer</a>`;
+}
+
+/** Sends a transaction the wallet is asked to sign, after a simulation, then waits for the receipt. */
+async function sendChecked(
+  to: string,
+  data: string,
+  label: string,
+  out: string,
+  block: 'latest' | 'pending' = 'latest',
+): Promise<{ hash: WalletTxHash; ok: boolean }> {
+  const from = await ensureAccount();
+  await simulate(provider(), from, to, data, block); // throws a plain sentence if it would revert
+  say(out, `${label}: waiting for your wallet…`);
+  const hash = await sendTransaction(provider(), { from, to, data, chainId: PRIVATE_CHAIN.chainIdHex });
+  recordWalletTxHash(hash);
+  $(out).innerHTML = `${label}: sent. ${link(hash)}. Waiting for confirmation…`;
+  const ok = await waitForReceipt(provider(), hash, 180_000);
+  $(out).innerHTML = ok ? `${label}: confirmed. ${link(hash)}.` : `${label}: the transaction failed on chain. ${link(hash)}.`;
+  return { hash, ok };
+}
+
+// ---------- copy, with a button next to each full value ----------
+async function copyText(text: string, out: string, what: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    say(out, `${what} copied.`);
+  } catch {
+    say(out, `Could not copy here. Select the text and copy it yourself.`);
+  }
+}
+
+/** A full value with a copy button. Built from DOM nodes, never from HTML strings. */
+function fullValue(container: HTMLElement, label: string, value: string, out: string): void {
+  const row = document.createElement('div');
+  row.style.cssText = 'margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center';
+  const name = document.createElement('span');
+  name.className = 'muted';
+  name.textContent = `${label}: `;
+  const v = document.createElement('code');
+  v.className = 'mono';
+  v.style.cssText = 'word-break:break-all;font-size:14px';
+  v.textContent = value;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn btn-small';
+  btn.textContent = `Copy ${label.toLowerCase()}`;
+  btn.addEventListener('click', () => void copyText(value, out, label));
+  row.append(name, v, btn);
+  container.appendChild(row);
+}
+
+// ---------- secret: Hide, save, copy, paste, load ----------
+function setSecret(s: SecretNetlist, salt: bigint, commit: bigint, kept: boolean): void {
+  secret = { secret: s, salt, commit };
+  secretKept = kept;
+  lastProof = null;
+  ($('hide-save') as HTMLElement).hidden = false;
+  ($('check-go') as HTMLButtonElement).disabled = true;
+  ($('ans-send') as HTMLButtonElement).disabled = true;
+  say('hide-out', `Hidden. Commitment: ${hex(commit).slice(0, 18)}…  (this is what goes on chain)`);
+  updateGate();
+}
+
+async function hideText(): Promise<void> {
+  const nIn = Number(($('hide-nin') as HTMLInputElement).value);
+  const nOut = Number(($('hide-nout') as HTMLInputElement).value);
+  const text = ($('hide-text') as HTMLTextAreaElement).value;
+  const nl = readNetlist('your netlist', { text, nIn, nOut });
+  checkPrivateLimits(nl);
+  const s: SecretNetlist = {
+    nIn: nl.nIn,
+    nOut: nl.nOut,
+    gates: nl.gates.map((g) => {
+      if (g.kind !== 'NAND') throw new SecretShapeError('only NAND gates');
+      return [g.a, g.b] as [number, number];
+    }),
+  };
+  checkSecretShape(s);
+  const salt = randomSalt();
+  setSecret(s, salt, await computeCommitment(s, salt), false);
+}
+
+async function hideExample(): Promise<void> {
+  const nIn = Number(($('hide-nin') as HTMLInputElement).value);
+  const nOut = Number(($('hide-nout') as HTMLInputElement).value);
+  const s = randomNetlist(nIn, nOut, 16);
+  const salt = randomSalt();
+  setSecret(s, salt, await computeCommitment(s, salt), false);
+}
+
+function secretText(): string {
+  if (!secret) throw new PlainError('Hide a netlist first (step 1).');
+  return encodeSecretFile({ secret: secret.secret, salt: secret.salt, commit: secret.commit });
+}
+
+function saveSecretFile(): void {
+  const text = secretText();
+  const commit = secret!.commit;
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `forgeout-secret-${hex(commit).slice(2, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  secretKept = true;
+  say('hide-out', 'Secret file downloaded. If nothing downloaded, use Copy secret instead.');
+  updateGate();
+}
+
+async function copySecret(): Promise<void> {
+  const text = secretText();
+  await navigator.clipboard.writeText(text);
+  secretKept = true;
+  say('hide-out', 'Secret copied. Paste it somewhere safe. Anyone with it can answer for this circuit.');
+  updateGate();
+}
+
+/** Restores a secret from its text (a file or a paste). Refused unless it opens its commitment. */
+async function restoreSecret(text: string, source: string): Promise<void> {
+  let r: ReturnType<typeof decodeSecretFile>;
+  try {
+    r = decodeSecretFile(text);
+    await checkSecretRecord(r, computeCommitment);
+  } catch (e) {
+    // The reason is our own sentence (not a crash), so it is shown as it is.
+    if (e instanceof SecretShapeError) throw new PlainError(e.message);
+    throw e;
+  }
+  secret = { secret: r.secret, salt: r.salt, commit: r.commit };
+  secretKept = true;
+  lastProof = null;
+  ($('hide-save') as HTMLElement).hidden = false;
+  say('hide-out', `Restored from ${source}. Commitment: ${hex(r.commit).slice(0, 18)}…`);
+  updateGate();
+}
+
+// ---------- gate: Register needs a saved secret and the tick ----------
+function updateGate(): void {
+  const ticked = ($('saved-check') as HTMLInputElement).checked;
+  let reason = '';
+  if (!secret) reason = 'Hide a netlist or restore your secret first (step 1).';
+  else if (!secretKept) reason = 'Save or copy the secret first.';
+  else if (!ticked) reason = 'Tick “I saved it” to continue.';
+  say('reg-gate', reason);
+  ($('reg-go') as HTMLButtonElement).disabled = reason !== '';
+}
+
+// ---------- register and ask ----------
+async function register(): Promise<void> {
+  if (notDeployed()) throw new PlainError('The contract is not deployed yet, so nothing can be sent.');
+  if (!secret || !secretKept || !($('saved-check') as HTMLInputElement).checked) {
+    throw new PlainError('Save the secret and tick “I saved it” first.');
+  }
+  const asker = ($('reg-asker') as HTMLInputElement).value.trim() || ZERO;
+  if (asker !== ZERO && !/^0x[0-9a-fA-F]{40}$/.test(asker)) throw new PlainError('The allowed asker must be an address, or blank.');
+  const window = Number(($('reg-window') as HTMLSelectElement).value);
+  const data = encodeRegister(secret.commit, secret.secret.nIn, secret.secret.nOut, asker, window);
+  await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Register', 'reg-out');
+}
+
+/** Shows the new question id, full, with a copy button, and fills the answer field. */
+function showQuestionId(id: bigint): void {
+  const box = $('ask-id-box');
+  box.textContent = '';
+  const t = document.createElement('div');
+  t.textContent = 'Question id (copy it to answer or look it up later):';
+  box.appendChild(t);
+  fullValue(box, 'Question id', id.toString(), 'ask-out');
+  ($('ans-id') as HTMLInputElement).value = id.toString();
+}
+
+async function ask(): Promise<void> {
+  if (notDeployed()) throw new PlainError('The contract is not deployed yet, so nothing can be sent.');
+  const owner = ($('ask-owner') as HTMLInputElement).value.trim();
+  const commitText = ($('ask-commit') as HTMLInputElement).value.trim() || (secret ? hex(secret.commit) : '');
+  const x = Number(($('ask-x') as HTMLInputElement).value);
+  if (!/^0x[0-9a-fA-F]{40}$/.test(owner)) throw new PlainError('Enter the owner’s address.');
+  if (!/^0x[0-9a-fA-F]+$/.test(commitText)) throw new PlainError('Enter the commitment.');
+  if (!Number.isInteger(x) || x < 0) throw new PlainError('Enter an input number.');
+  const data = encodeAsk(owner, BigInt(commitText), x);
+  const from = await ensureAccount();
+  // Simulate on 'pending': the ask must land in a block after the registration, and 'latest' is that block.
+  const idHex = await simulate(provider(), from, PRIVATE_TAP_ADDRESS, data, 'pending');
+  const id = BigInt(idHex);
+  showQuestionId(id);
+  await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Ask', 'ask-out', 'pending');
+  showQuestionId(id);
+}
+
+// ---------- answer ----------
+async function makeProof(): Promise<void> {
+  const out = 'ans-out';
+  if (notDeployed()) throw new PlainError('The contract is not deployed yet.');
+  if (!secret) throw new PlainError('Hide a netlist or restore your secret first (step 1).');
+  const from = await ensureAccount();
+  const idText = ($('ans-id') as HTMLInputElement).value.trim();
+  if (!/^[0-9]+$/.test(idText)) throw new PlainError('Enter the question id as a number.');
+  const id = BigInt(idText);
+  const q = await readQuestion(provider(), PRIVATE_TAP_ADDRESS, id);
+  if (q.owner.toLowerCase() !== from.toLowerCase()) throw new PlainError('Only the owner of this circuit can answer. Switch to the owner’s wallet.');
+  if (q.answered) throw new PlainError('This question has already been answered.');
+  if (q.commit !== secret.commit) throw new PlainError('This question is about a different circuit than the one you hid or restored.');
+  if (Math.floor(Date.now() / 1000) > q.deadline) throw new PlainError('The deadline for this question has passed.');
+  try {
+    const inputs = buildProveInputs({
+      secret: secret.secret,
+      salt: secret.salt,
+      commit: secret.commit,
+      x: q.x,
+      binding: [BigInt(PRIVATE_CHAIN.chainId), BigInt(PRIVATE_TAP_ADDRESS), BigInt(from), id],
+    });
+    const y = evalSecretValue(secret.secret, q.x);
+    say(out, 'Making the proof. The first time downloads about 16 MB.');
+    const result = await proveInWorker(inputs, {
+      base,
+      vk: lastProof?.vk,
+      onStage: (s) => say(out, s === 'setup' ? 'Loading the prover…' : s === 'witness' ? 'Working out the witness…' : 'Proving (this takes a few seconds)…'),
+    });
+    lastProof = { ...result, id, y };
+    ($('ans-send') as HTMLButtonElement).disabled = false;
+    ($('check-go') as HTMLButtonElement).disabled = false;
+    say(out, `Proof ready (${result.proof.length} bytes). Sending it will make the answer ${y} public, even if the transaction fails.`);
+  } catch (e) {
+    if (e instanceof ProveError) throw new PlainError(e.message); // fixed sentences only
+    throw e;
+  }
+}
+
+async function sendAnswer(): Promise<void> {
+  if (!lastProof) throw new PlainError('Make the proof first.');
+  if (!window.confirm(`Sending makes the answer (${lastProof.y}) public, even if the transaction fails. Send it?`)) return;
+  const data = encodeSubmit(lastProof.id, lastProof.y, lastProof.proof);
+  await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Answer', 'ans-out');
+}
+
+// ---------- check ----------
+async function check(): Promise<void> {
+  if (!lastProof) throw new PlainError('Make a proof first.');
+  say('check-out', 'Checking…');
+  try {
+    const ok = await verifyInWorker(lastProof.proof, lastProof.publicInputs, base, lastProof.vk);
+    say('check-out', ok ? 'The proof verifies for this question.' : 'The proof does NOT verify.');
+  } catch {
+    recordError('check could not run');
+    say('check-out', 'Could not check the proof in this browser. The page is otherwise unaffected.');
+  }
+}
+
+// ---------- look up (no wallet) ----------
+/** A JSON-RPC reader for the testnet, used when there is no wallet. Tries the second RPC if the first fails. */
+function publicReader(): Eip1193Provider {
+  const urls = [PRIVATE_CHAIN.rpc, PRIVATE_CHAIN.rpcFallback];
+  return {
+    request: async ({ method, params = [] }) => {
+      let lastError: unknown = null;
+      for (const url of urls) {
+        try {
+          const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+          const j = (await r.json()) as { result?: unknown; error?: { message: string } };
+          if (j.error) throw new PlainError(plainError(new Error(j.error.message)));
+          return j.result;
+        } catch (e) {
+          if (e instanceof PlainError) throw e;
+          lastError = e;
+        }
+      }
+      void lastError;
+      throw new PlainError('Could not reach the testnet from this browser. Try again in a moment.');
+    },
+  };
+}
+
+function parseQuestionId(text: string): bigint {
+  const t = text.trim();
+  if (/^[0-9]+$/.test(t) || /^0x[0-9a-fA-F]+$/.test(t)) return BigInt(t);
+  throw new PlainError('Enter the question id as a number.');
+}
+
+async function lookup(): Promise<void> {
+  const out = $('look-out');
+  if (notDeployed()) throw new PlainError('The contract is not deployed yet.');
+  const id = parseQuestionId(($('look-id') as HTMLInputElement).value);
+  const reader = publicReader();
+  const q = await readQuestion(reader, PRIVATE_TAP_ADDRESS, id);
+  const a = await readAnswer(reader, PRIVATE_TAP_ADDRESS, id);
+  const now = Math.floor(Date.now() / 1000);
+  const status = questionStatus(q, a, now);
+  out.textContent = '';
+  const rows: [string, string][] = [
+    ['Status', status === 'none' ? 'no question with this id on testnet' : status === 'answered' ? 'answered' : status === 'open' ? 'open: can still be answered' : 'expired: the deadline has passed'],
+  ];
+  if (status !== 'none') {
+    rows.push(['Input x', String(q.x)]);
+    rows.push(['Answer', a.answered ? String(a.y) : 'not answered yet']);
+    rows.push(['Deadline', `${new Date(q.deadline * 1000).toLocaleString()}${status === 'open' ? ` (${Math.max(0, Math.round((q.deadline - now) / 60))} min left)` : ''}`]);
+  }
+  for (const [k, v] of rows) {
+    const p = document.createElement('div');
+    p.style.marginTop = '6px';
+    p.textContent = `${k}: ${v}`;
+    out.appendChild(p);
+  }
+  if (status !== 'none') {
+    fullValue(out, 'Owner', q.owner, 'look-out');
+    fullValue(out, 'Commitment', hex(q.commit), 'look-out');
+    fullValue(out, 'Question id', id.toString(), 'look-out');
+  }
+}
+
+// ---------- no wallet ----------
+function showNoWallet(): void {
+  if ((window as unknown as { ethereum?: unknown }).ethereum) return;
+  ($('sec-nowallet') as HTMLElement).hidden = false;
+  say('nowallet-text', isMobile()
+    ? 'Open this page in your wallet’s browser. Phone wallets have a built-in browser: copy the link below and open it there. You can still look up questions here.'
+    : 'No wallet found in this browser. Install a browser wallet and reload. You can still look up questions here.');
+}
+
+function wire(): void {
+  installReportButtons();
+  on('hide-go', 'hide-out', hideText);
+  on('hide-example', 'hide-out', hideExample);
+  on('save-go', 'hide-out', saveSecretFile);
+  on('copy-secret', 'hide-out', copySecret);
+  on('use-paste', 'hide-out', () => restoreSecret(($('paste-text') as HTMLTextAreaElement).value, 'the pasted text'));
+  $('load-file').addEventListener('change', (ev) => {
+    const f = (ev.target as HTMLInputElement).files?.[0];
+    if (f) void f.text().then((t) => restoreSecret(t, 'the file')).catch((e) => fail('hide-out', e));
+  });
+  on('wallet-connect', 'wallet-state', connect);
+  $('saved-check').addEventListener('change', updateGate);
+  on('reg-go', 'reg-out', register);
+  on('ask-go', 'ask-out', ask);
+  on('ans-prove', 'ans-out', makeProof);
+  on('ans-send', 'ans-out', sendAnswer);
+  on('check-go', 'check-out', check);
+  on('look-go', 'look-out', lookup);
+  $('copy-link').addEventListener('click', () => void copyText(location.href, 'copy-link-out', 'Link'));
+  showNoWallet();
+  updateGate();
+  if (notDeployed()) say('reg-out', 'The contract is not deployed yet. Hiding, saving and proving still work here.');
+}
+
+wire();

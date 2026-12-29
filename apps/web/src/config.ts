@@ -21,3 +21,11 @@ export const REPORT_PROBLEM_URL = 'https://github.com/davieslennox0/tapeout-forg
 // npm package shown on the home page.
 export const NPM_PACKAGE = 'forgeout';
 export const NPM_PACKAGE_URL = 'https://www.npmjs.com/package/forgeout';
+
+// PrivateTap on X Layer testnet: the default for every build. Deployed 2026-12-29 (see docs/PRIVATE-TESTNET.md).
+// VITE_PRIVATE_TAP_ADDRESS overrides it (set it to an empty string to show "not deployed yet" and send nothing).
+export const PRIVATE_TAP_DEFAULT = '0xD9D6F9d92b9AEf6E63C5D501D54Eb5A37Fe470A1';
+export const PRIVATE_TAP_ADDRESS: string = (import.meta.env?.VITE_PRIVATE_TAP_ADDRESS as string | undefined) ?? PRIVATE_TAP_DEFAULT;
+
+// Chain for the private page. Testnet only.
+export const PRIVATE_CHAIN = XLAYER_TESTNET;

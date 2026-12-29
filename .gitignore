@@ -10,3 +10,11 @@ contracts/lib/
 apps/web/src/data/gallery.json
 deweb-manifest.json
 .deweb-cpu-cache.json
+contracts/private-tap/lib/
+contracts/private-tap/out/
+contracts/private-tap/cache/
+circuits/*/target/
+circuits/target/
+
+# packages/private ships the circuit artifacts the page needs (the global ignore has a generic artifacts/ rule)
+!packages/private/artifacts/
