@@ -451,7 +451,7 @@ const USAGE =
   "      (writes a local repo directory only - never pushes, never submits, never pays)\n\n" +
   "examples:\n" +
   '  forgeout optimize circuit.expr --format expr --objective area --cref 1728\n' +
-  "  forgeout verify-onchain --processor 0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355 --id 65 --inputs 0x07\n" +
+  "  forgeout verify-onchain --processor 0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6 --id 65 --inputs 0x07\n" +
   "  forgeout replay\n" +
   "  forgeout calldata netlist.hex --nin 4 --nout 1\n" +
   "  forgeout export-silicon 12 --slug gc012\n\n" +
@@ -460,8 +460,28 @@ const USAGE =
   "transaction or submits/pays for fabrication - verify-onchain and calldata are read-only/dry-run " +
   "(BUILD.md section 0, rule 4), and export-silicon only writes local files (BUILD.md Phase 4 rules).";
 
+// Package version, read from the forgeout package.json: next to the installed bundle, or the
+// packages/forgeout manifest when run from a clone. The name check skips other package.json files.
+function packageVersion(): string {
+  for (const rel of ["../package.json", "../../forgeout/package.json"]) {
+    const p = fileURLToPath(new URL(rel, import.meta.url));
+    if (!existsSync(p)) continue;
+    const pkg = JSON.parse(readFileSync(p, "utf8"));
+    if (pkg.name === "forgeout") return String(pkg.version);
+  }
+  throw new Error("forgeout: cannot find the package.json for the version");
+}
+
 async function main() {
   const argv = process.argv.slice(2);
+  if (argv[0] === "--help" || argv[0] === "-h") {
+    console.log(USAGE);
+    process.exit(0);
+  }
+  if (argv[0] === "--version" || argv[0] === "-v") {
+    console.log(packageVersion());
+    process.exit(0);
+  }
   if (argv[0] === "verify-onchain") {
     await runVerifyOnchain(argv);
     return;
