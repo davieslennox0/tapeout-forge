@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  describeFailure, isCancelled, isInsufficientFunds, plainError, revertReason, stepError, PlainError, StepError, redactHex,
+  describeFailure, isCancelled, isInsufficientFunds, isNetworkFailure, plainError, revertReason, stepError, PlainError, StepError, redactHex,
 } from './errors.js';
 
 const wf = (code: string | null, message: string | null) => ({ code, message, texts: message ? [message] : [] });
@@ -127,5 +127,22 @@ describe('step errors name the step and show the wallet code and message, hex re
 describe('redaction', () => {
   it('removes hex words and long hex runs', () => {
     expect(redactHex('tx 0xdeadbeef and 0123456789abcdef0123')).toBe('tx 0x… and …');
+  });
+});
+
+describe('network failure: one fixed sentence, nothing added', () => {
+  const net = Object.assign(new Error('The testnet RPC could not be reached.'), { network: true });
+  it('plainError gives exactly the network sentence', () => {
+    expect(plainError(net)).toBe('Can’t reach X Layer testnet from your network. Try another network or a VPN.');
+  });
+  it('a step error keeps the fixed sentence, with no step name or details', () => {
+    const e = stepError('simulation', net, 'node');
+    expect(e.message).toBe('Can’t reach X Layer testnet from your network. Try another network or a VPN.');
+    expect(e.network).toBe(true);
+    expect(isNetworkFailure(e)).toBe(true);
+  });
+  it('a chain error is not a network failure', () => {
+    expect(isNetworkFailure(new Error('execution reverted: late'))).toBe(false);
+    expect(stepError('simulation', new Error('execution reverted: late'), 'node').network).toBe(false);
   });
 });
