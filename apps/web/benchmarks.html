@@ -15,6 +15,8 @@
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.55}
   a{color:var(--accent);text-decoration:none} a:hover{color:var(--accent2)}
+  a.mono{word-break:break-all;overflow-wrap:anywhere}
+  [hidden]{display:none !important}
   .wrap{max-width:1200px;margin:0 auto;padding:0 32px}
   h1,h2,h3{font-family:var(--display);letter-spacing:-0.015em;margin:0}
   .mono{font-family:var(--mono)}
@@ -39,6 +41,7 @@
     </div>
     <nav aria-label="Primary" style="display:flex;flex-wrap:wrap;gap:8px 28px;font-size:15px">
       <a href="index.html">Optimizer</a>
+      <a href="verify.html" style="color:var(--muted)">Verify</a>
       <a href="benchmarks.html" style="color:var(--text)">Benchmarks</a>
     </nav>
   </div>
@@ -69,7 +72,7 @@
   <section>
     <h2 style="font-size:20px;margin-bottom:4px">Group A — functional circuits (headline)</h2>
     <p class="muted" style="font-size:13px;margin:0 0 16px">Real combinational logic — this is the representative result.</p>
-    <div id="headlineA" class="panel" style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px"></div>
+    <div id="headlineA" class="panel" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;margin-bottom:16px"></div>
     <div class="panel" style="overflow-x:auto;padding:0">
       <table id="tblA"><thead><tr>
         <th>id</th><th>processor</th><th class="num">nIn/nOut</th><th class="num">gates before→after</th>
@@ -85,7 +88,7 @@
       The source site's own cost-measurement constructions (NAND chains, mass-duplicated gates) — shown for
       completeness, excluded from the headline.
     </p>
-    <div id="headlineB" class="panel" style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px"></div>
+    <div id="headlineB" class="panel" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;margin-bottom:16px"></div>
     <div class="panel" style="overflow-x:auto;padding:0">
       <table id="tblB"><thead><tr>
         <th>id</th><th>processor</th><th class="num">nIn/nOut</th><th class="num">gates before→after</th>
@@ -111,11 +114,13 @@
 <footer style="border-top:1px solid var(--border)">
   <div class="wrap" style="padding:28px 32px;display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;font-size:14px">
     <span class="dim">Forgeout · working name</span>
+    <button type="button" class="btn btn-small" data-report-problem>Report a problem</button>
     <a href="https://6-2-272.tapekit.org/" class="dim">Mirror on TapeOut DeWEB</a>
     <span class="dim">Built for X Layer TapeOut Accelerate</span>
   </div>
 </footer>
 
 <script type="module" src="/src/benchmarks.ts"></script>
+<script type="module" src="/src/report-page.ts"></script>
 </body>
 </html>

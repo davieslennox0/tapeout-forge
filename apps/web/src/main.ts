@@ -229,7 +229,7 @@ function renderGallery() {
 }
 
 $('checked-intro').textContent =
-  '46 of the 100 FabX tasks have a complete, checkable spec. On those, Forgeout beats the reference cost on 22, ties 11, and trails on 13. Each result below was re-checked by a separate from-scratch tool with no shared code.';
+  '46 of the 100 FabX tasks have a complete, checkable spec. On those, Forgeout beats the reference cost on 22, ties 11, and trails on 13 (measured with yosys-abc installed; without it: 7 beat, 10 tie, 29 trail). Each result below was re-checked by a separate from-scratch tool with no shared code.';
 renderPager();
 renderGallery();
 // Median q among the wins, computed from the same data the table shows (index.html carries a static fallback).

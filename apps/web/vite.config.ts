@@ -27,6 +27,7 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL("./index.html", import.meta.url)),
         benchmarks: fileURLToPath(new URL("./benchmarks.html", import.meta.url)),
+        verify: fileURLToPath(new URL("./verify.html", import.meta.url)),
       },
     },
   },

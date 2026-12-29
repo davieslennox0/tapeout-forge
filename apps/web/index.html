@@ -15,6 +15,8 @@
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.55}
   a{color:var(--accent);text-decoration:none} a:hover{color:var(--accent2)}
+  a.mono{word-break:break-all;overflow-wrap:anywhere}
+  [hidden]{display:none !important}
   button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .wrap{max-width:1200px;margin:0 auto;padding:0 32px}
   h1,h2,h3{font-family:var(--display);letter-spacing:-0.015em;margin:0}
@@ -49,6 +51,7 @@
       <a href="#registry" style="color:var(--muted)">Registry</a>
       <a href="#silicon" style="color:var(--muted)">Silicon path</a>
       <a href="#limits" style="color:var(--muted)">Limits</a>
+      <a href="verify.html" style="color:var(--muted)">Verify</a>
       <a href="benchmarks.html" style="color:var(--muted)">Benchmarks</a>
     </nav>
     <div style="display:flex;align-items:center;gap:12px">
@@ -67,8 +70,16 @@
       <a class="btn btn-primary" href="#optimizer">Try the optimizer</a>
       <a class="btn" href="#checked">Browse 22 checked circuits</a>
     </div>
+    <div style="margin-top:28px;max-width:520px">
+      <div class="dim" style="font-size:14px;margin-bottom:8px">Command line, from npm</div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px 10px 10px 16px">
+        <code class="mono" id="npx-cmd" style="font-size:15px;flex:1 1 200px">npx forgeout</code>
+        <button type="button" class="btn btn-small" id="npx-copy" aria-label="Copy the npx forgeout command">Copy</button>
+      </div>
+      <p class="dim" style="margin:10px 0 0;font-size:14px">Package: <a href="https://www.npmjs.com/package/forgeout" target="_blank" rel="noopener">npmjs.com/package/forgeout</a></p>
+    </div>
     <div style="display:flex;flex-wrap:wrap;gap:32px 48px;margin-top:56px">
-      <div><div style="font-family:var(--display);font-weight:700;font-size:36px;line-height:1">22 of 46</div><div class="dim" style="font-size:14px;margin-top:6px;max-width:160px">replayable FabX tasks beaten</div></div>
+      <div><div style="font-family:var(--display);font-weight:700;font-size:36px;line-height:1">22 of 46</div><div class="dim" style="font-size:14px;margin-top:6px;max-width:160px">replayable FabX tasks beaten<br><span style="font-size:13px">measured with yosys-abc installed; 7 without it</span></div></div>
       <div><div style="font-family:var(--display);font-weight:700;font-size:36px;line-height:1">4.0× <span style="font-size:16px;font-weight:500" class="dim">(1 task)</span></div><div class="dim" style="font-size:14px;margin-top:6px;max-width:170px">top q, at the scoring cap</div></div>
       <div><div style="font-family:var(--display);font-weight:700;font-size:36px;line-height:1" id="median-q">1.93×</div><div class="dim" style="font-size:14px;margin-top:6px;max-width:170px">median q among the 22 wins</div></div>
       <div><div style="font-family:var(--display);font-weight:700;font-size:36px;line-height:1">0</div><div class="dim" style="font-size:14px;margin-top:6px;max-width:170px">mismatches across two independent verifiers</div></div>
@@ -237,7 +248,7 @@
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px">
       <div style="border-left:2px solid var(--border3);padding-left:20px"><h3 style="font-size:17px;font-weight:600;margin-bottom:8px">No reward predictions</h3><p class="muted" style="margin:0;font-size:15px">FabX does not publish all of its reward variables, so Forgeout reports cost C and score q only, never a payout.</p></div>
       <div style="border-left:2px solid var(--border3);padding-left:20px"><h3 style="font-size:17px;font-weight:600;margin-bottom:8px">46 of 100 tasks replayed</h3><p class="muted" style="margin:0;font-size:15px">The other 54, including every sequential task, ship only sampled test vectors. Fitting those would be overfitting, so they are left out.</p></div>
-      <div style="border-left:2px solid var(--border3);padding-left:20px"><h3 style="font-size:17px;font-weight:600;margin-bottom:8px">The reference still wins 13</h3><p class="muted" style="margin:0;font-size:15px">Exact synthesis is proven only up to three inputs. Above that Forgeout is heuristic and sometimes loses.</p></div>
+      <div style="border-left:2px solid var(--border3);padding-left:20px"><h3 style="font-size:17px;font-weight:600;margin-bottom:8px">The reference still wins 13</h3><p class="muted" style="margin:0;font-size:15px">Measured with yosys-abc installed; without it the reference wins 29. Exact synthesis is proven only up to three inputs. Above that Forgeout is heuristic and sometimes loses.</p></div>
       <div style="border-left:2px solid var(--border3);padding-left:20px"><h3 style="font-size:17px;font-weight:600;margin-bottom:8px">An earlier registry is superseded</h3><p class="muted" style="margin:0;font-size:15px">The first registry (v1) has six entries registered at depth 0 before a fix; it is immutable and prices depth 0 as 1, so those entries misprice its best-circuit comparison. The five showcase circuits were re-registered in v2 with real depths. The registry takes gates and depth from the caller without checking them, and &ldquo;verified on-chain via processor.eval&rdquo; means the supplied outputs matched the processor&rsquo;s own eval of that circuit, not the task specification. A caller can also freeze a spec hash or claim &ldquo;verified&rdquo; through a processor of their own choosing, so read entries only with processor = OrderGuard and a submitter you trust.</p></div>
       <div style="border-left:2px solid var(--border3);padding-left:20px"><h3 style="font-size:17px;font-weight:600;margin-bottom:8px">No fabrication claim</h3><p class="muted" style="margin:0;font-size:15px">We have not ordered fabrication; that is a separate paid step the circuit owner takes. On this page, tape-out means the on-chain TapeOut circuit unless it says silicon.</p></div>
     </div>
@@ -247,11 +258,13 @@
 <footer style="border-top:1px solid var(--border)">
   <div class="wrap" style="padding:28px 32px;display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;font-size:14px" class="dim">
     <span class="dim">Forgeout · working name</span>
+    <button type="button" class="btn btn-small" data-report-problem>Report a problem</button>
     <a href="https://6-2-272.tapekit.org/" class="dim">Mirror on TapeOut DeWEB</a>
     <span class="dim">Built for X Layer TapeOut Accelerate</span>
   </div>
 </footer>
 
 <script type="module" src="/src/main.ts"></script>
+<script type="module" src="/src/home.ts"></script>
 </body>
 </html>
