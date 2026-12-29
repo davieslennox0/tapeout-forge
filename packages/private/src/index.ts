@@ -10,3 +10,6 @@ export * from './commitment.js';
 export * from './wallet-events.js';
 export * from './secret-file.js';
 export * from './wallet-config.js';
+export * from './errors.js';
+export * from './rpc.js';
+export * from './funds.js';

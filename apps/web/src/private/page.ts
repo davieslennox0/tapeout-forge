@@ -9,6 +9,7 @@ import {
   type SecretNetlist, type Eip1193Provider, type WalletTxHash,
 } from '@forgeout/private';
 import { PRIVATE_TAP_ADDRESS, PRIVATE_CHAIN } from '../config.js';
+import { checkFunds, describeFailure, isCancelled, isInsufficientFunds, NoFundsError, reportOf, rpcReader, StepError, stepError } from '@forgeout/private';
 import { readNetlist } from '../verify-lib.js';
 import { installReportButtons, recordError, recordWalletTxHash } from '../report.js';
 import { proveInWorker, verifyInWorker, ProveError, type ProofResult } from './prover-client.js';
@@ -60,12 +61,46 @@ function provider(): Eip1193Provider {
   return eth;
 }
 
-/** Shows an error where it happened, as a plain sentence. Raw error text is never logged or reported. */
+/** Every read goes through the testnet RPC, with the fallback URL. The wallet is used only to connect, switch
+ *  network and send. */
+const reader: Eip1193Provider = rpcReader([PRIVATE_CHAIN.rpc, PRIVATE_CHAIN.rpcFallback]);
+
+/** Shows an error where it happened. A step failure names the step and shows the wallet's code and message.
+ *  The original error is kept for the problem report. */
 function fail(out: string, e: unknown): void {
-  const text = plainError(e);
-  recordError(text);
+  recordError(reportOf(e));
   console.error('action failed:', (e as Error)?.name ?? 'error');
-  say(out, text);
+  if (e instanceof NoFundsError) {
+    showNoFunds(out, e.address);
+    return;
+  }
+  say(out, plainError(e));
+}
+
+/** The "no test OKB" message, with the faucet link and a copy-address button. */
+function showNoFunds(out: string, address: string): void {
+  const box = $(out);
+  box.textContent = '';
+  box.append('This wallet has no test OKB. ');
+  const faucet = document.createElement('a');
+  faucet.href = PRIVATE_CHAIN.faucet;
+  faucet.target = '_blank';
+  faucet.rel = 'noopener noreferrer';
+  faucet.textContent = 'Get test OKB from the faucet';
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.className = 'btn btn-small';
+  copy.textContent = 'Copy address';
+  const status = document.createElement('span');
+  status.className = 'muted';
+  status.style.marginLeft = '8px';
+  copy.addEventListener('click', () => {
+    navigator.clipboard.writeText(address).then(
+      () => (status.textContent = 'Address copied.'),
+      () => (status.textContent = `Could not copy. The address is ${address}`),
+    );
+  });
+  box.append(faucet, ' ', copy, status);
 }
 
 /** Wires a button to an action. Any error goes to that section's output. */
@@ -96,7 +131,12 @@ function listen(p: Eip1193Provider): void {
 
 async function connect(): Promise<string> {
   const p = provider();
-  const accounts = (await p.request({ method: 'eth_requestAccounts' })) as string[];
+  let accounts: string[];
+  try {
+    accounts = (await p.request({ method: 'eth_requestAccounts' })) as string[];
+  } catch (e) {
+    throw stepError('approval', e, 'wallet');
+  }
   if (!accounts.length) throw new PlainError('The wallet did not give an account. Unlock it and try again.');
   account = accounts[0];
   await ensureTestnet(p, PRIVATE_CHAIN.chainIdHex, testnetAddParams(PRIVATE_CHAIN));
@@ -125,12 +165,25 @@ async function sendChecked(
   block: 'latest' | 'pending' = 'latest',
 ): Promise<{ hash: WalletTxHash; ok: boolean }> {
   const from = await ensureAccount();
-  await simulate(provider(), from, to, data, block); // throws a plain sentence if it would revert
+  await simulate(reader, from, to, data, block); // a revert becomes a step error that names the simulation step
+  try {
+    await checkFunds(reader, from, to, data); // throws NoFundsError when the balance is too low
+  } catch (e) {
+    if (e instanceof NoFundsError) throw e;
+    throw stepError('balance', e, 'node');
+  }
   say(out, `${label}: waiting for your wallet…`);
-  const hash = await sendTransaction(provider(), { from, to, data, chainId: PRIVATE_CHAIN.chainIdHex });
+  let hash: WalletTxHash;
+  try {
+    hash = await sendTransaction(provider(), { from, to, data, chainId: PRIVATE_CHAIN.chainIdHex });
+  } catch (e) {
+    // The wallet's own "insufficient balance" wording gets the same message as the balance check.
+    if (isInsufficientFunds(describeFailure(e))) throw new NoFundsError(from, 0n, 0n);
+    throw stepError(isCancelled(describeFailure(e)) ? 'approval' : 'sending', e, 'wallet');
+  }
   recordWalletTxHash(hash);
   $(out).innerHTML = `${label}: sent. ${link(hash)}. Waiting for confirmation…`;
-  const ok = await waitForReceipt(provider(), hash, 180_000);
+  const ok = await waitForReceipt(reader, hash, 180_000);
   $(out).innerHTML = ok ? `${label}: confirmed. ${link(hash)}.` : `${label}: the transaction failed on chain. ${link(hash)}.`;
   return { hash, ok };
 }
@@ -298,7 +351,7 @@ async function ask(): Promise<void> {
   const data = encodeAsk(owner, BigInt(commitText), x);
   const from = await ensureAccount();
   // Simulate on 'pending': the ask must land in a block after the registration, and 'latest' is that block.
-  const idHex = await simulate(provider(), from, PRIVATE_TAP_ADDRESS, data, 'pending');
+  const idHex = await simulate(reader, from, PRIVATE_TAP_ADDRESS, data, 'pending');
   const id = BigInt(idHex);
   showQuestionId(id);
   await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Ask', 'ask-out', 'pending');
@@ -314,7 +367,7 @@ async function makeProof(): Promise<void> {
   const idText = ($('ans-id') as HTMLInputElement).value.trim();
   if (!/^[0-9]+$/.test(idText)) throw new PlainError('Enter the question id as a number.');
   const id = BigInt(idText);
-  const q = await readQuestion(provider(), PRIVATE_TAP_ADDRESS, id);
+  const q = await readQuestion(reader, PRIVATE_TAP_ADDRESS, id);
   if (q.owner.toLowerCase() !== from.toLowerCase()) throw new PlainError('Only the owner of this circuit can answer. Switch to the owner’s wallet.');
   if (q.answered) throw new PlainError('This question has already been answered.');
   if (q.commit !== secret.commit) throw new PlainError('This question is about a different circuit than the one you hid or restored.');
@@ -368,29 +421,6 @@ async function check(): Promise<void> {
 }
 
 // ---------- look up (no wallet) ----------
-/** A JSON-RPC reader for the testnet, used when there is no wallet. Tries the second RPC if the first fails. */
-function publicReader(): Eip1193Provider {
-  const urls = [PRIVATE_CHAIN.rpc, PRIVATE_CHAIN.rpcFallback];
-  return {
-    request: async ({ method, params = [] }) => {
-      let lastError: unknown = null;
-      for (const url of urls) {
-        try {
-          const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
-          const j = (await r.json()) as { result?: unknown; error?: { message: string } };
-          if (j.error) throw new PlainError(plainError(new Error(j.error.message)));
-          return j.result;
-        } catch (e) {
-          if (e instanceof PlainError) throw e;
-          lastError = e;
-        }
-      }
-      void lastError;
-      throw new PlainError('Could not reach the testnet from this browser. Try again in a moment.');
-    },
-  };
-}
-
 function parseQuestionId(text: string): bigint {
   const t = text.trim();
   if (/^[0-9]+$/.test(t) || /^0x[0-9a-fA-F]+$/.test(t)) return BigInt(t);
@@ -401,7 +431,6 @@ async function lookup(): Promise<void> {
   const out = $('look-out');
   if (notDeployed()) throw new PlainError('The contract is not deployed yet.');
   const id = parseQuestionId(($('look-id') as HTMLInputElement).value);
-  const reader = publicReader();
   const q = await readQuestion(reader, PRIVATE_TAP_ADDRESS, id);
   const a = await readAnswer(reader, PRIVATE_TAP_ADDRESS, id);
   const now = Math.floor(Date.now() / 1000);
