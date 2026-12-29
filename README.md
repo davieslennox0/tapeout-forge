@@ -92,6 +92,7 @@ is validated.
 
 ```
 forge optimize <file> --format hex|csv|expr|netlist [--nin N] [--nout N] --objective area|depth|balanced [--cref N] [--count-buffers] [--out path]
+forge verify --original <file> --optimized <file> [--nin N --nout M]   (proves two netlists compute the same function; see below)
 forge verify-onchain --processor <addr> --id <n> --inputs <hex> [--netlist-hex <file> --nin N --nout N]
 forge replay                                     (prints the committed table from docs/FABX-REPLAY.md; it does not re-run the optimizer)
 forge calldata <file-or-hex> --nin N --nout M      (dry-run only - never sends a transaction)
@@ -101,12 +102,55 @@ Examples:
 ```
 forge optimize circuit.expr --format expr --objective area --cref 1728
 forge verify-onchain --processor 0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6 --id 65 --inputs 0x07
+forge verify --original packages/cli/test/fixtures/small-4in.original.json --optimized packages/cli/test/fixtures/small-4in.optimized.json
 forge replay
 forge calldata netlist.hex --nin 4 --nout 1
 ```
 
 Exit codes: 0 on success; 1 on any error or a verification/equivalence failure. `verify-onchain`
 and `calldata` are both read-only/dry-run - nothing here ever sends a real transaction.
+
+### `forge verify`
+
+Proves that two netlists compute the same function for every input. It is the equivalence check
+from `@forgeout/core` (`checkEquivalence`, exhaustive truth-table comparison), so it accepts an
+optimized netlist that has a different structure from the original, such as one from
+`forge optimize`.
+
+Inputs (the same arguments for both files):
+- JSON records of the shape used in `benchmarks/fourier39/netlists/*.json`:
+  `{ "netlistHex": "0x...", "nIn": N, "nOut": M }`.
+- The hex text that `forge optimize --out` writes. For these files, pass `--nin N --nout M`.
+
+Output and exit codes:
+- `PASS: the two netlists compute the same function for every input (method=exhaustive, ...)`, exit 0.
+- `FAIL: outputs differ ... on input bits ...`, followed by both netlists' outputs on that input, exit 1.
+  A netlist pair whose nIn or nOut differ is also a FAIL (exit 1).
+- Exit 2: bad arguments, an unreadable or malformed file, or an unsupported netlist. Unsupported means
+  more than 20 inputs, or any LATCH or REF gate. These are refused, never PASS.
+
+Example, from a clone (the CLI is not published to npm):
+
+```
+git clone https://github.com/davieslennox0/tapeout-forge.git && cd tapeout-forge && pnpm install
+node_modules/.bin/tsx packages/cli/src/index.ts optimize circuit.expr --format expr --objective depth --out orig.hex
+node_modules/.bin/tsx packages/cli/src/index.ts optimize orig.hex --format netlist --nin 6 --nout 1 --objective area --out opt.hex
+node_modules/.bin/tsx packages/cli/src/index.ts verify --original orig.hex --optimized opt.hex --nin 6 --nout 1
+```
+
+**What it checks:** for every input (exhaustively, up to 20 inputs), the optimized netlist gives the
+same outputs as the original, for every output. This applies only to combinational NAND-only netlists.
+
+**What it does not check:**
+- Netlists with more than 20 inputs. These are refused with exit 2 rather than checked by SAT.
+- Sequential netlists: LATCH and REF gates are refused with exit 2.
+- Anything about the chip: silicon export, fabrication, or whether a physical circuit behaves the same.
+- On-chain state. Nothing is read from a chain; the files are the netlists you pass in. Use
+  `forge verify-onchain` for what a processor is running (read-only).
+
+In CI, the `verify-netlists` job in `.github/workflows/ci.yml` runs this offline against the fixtures
+in `packages/cli/test/fixtures` (valid pairs must PASS, tampered pairs must FAIL) and runs an
+optimize-then-verify case, which must PASS. It uses no secrets and no RPC.
 
 ## DeWEB
 

@@ -30,3 +30,52 @@ jobs:
       # (BUILD.md section 0 rule 4).
       - run: forge test --fork-url https://rpc.xlayer.tech
         working-directory: contracts
+
+  # forge verify, offline (no RPC, no fork, no keys or secrets). It checks the committed fixtures:
+  # each valid pair must PASS (exit 0) and each tampered pair must FAIL (exit 1). It also runs
+  # optimize --out on a committed expression, then verifies the optimized netlist against the
+  # original, which must PASS. Any other result fails the job.
+  verify-netlists:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: forge verify on the fixtures (valid must pass, tampered must fail)
+        run: |
+          TSX=node_modules/.bin/tsx
+          CLI=packages/cli/src/index.ts
+          F=packages/cli/test/fixtures
+          status=0
+          for n in small-4in small-6in medium-9in; do
+            if $TSX $CLI verify --original $F/$n.original.json --optimized $F/$n.optimized.json; then
+              echo "ok: $n valid pair passes"
+            else
+              echo "MISMATCH: $n valid pair did not pass"
+              status=1
+            fi
+            code=0
+            $TSX $CLI verify --original $F/$n.original.json --optimized $F/$n.tampered.json || code=$?
+            if [ "$code" -eq 1 ]; then
+              echo "ok: $n tampered pair fails (exit 1)"
+            else
+              echo "MISMATCH: $n tampered pair exit $code, expected 1"
+              status=1
+            fi
+          done
+          exit $status
+      - name: optimize --out, then forge verify against the original (must pass)
+        run: |
+          TSX=node_modules/.bin/tsx
+          CLI=packages/cli/src/index.ts
+          W="$RUNNER_TEMP/forge-verify"
+          mkdir -p "$W"
+          $TSX $CLI optimize packages/cli/test/fixtures/optimize-input.expr --format expr --objective depth --out "$W/orig.hex"
+          $TSX $CLI optimize "$W/orig.hex" --format netlist --nin 6 --nout 1 --objective area --out "$W/opt.hex"
+          $TSX $CLI verify --original "$W/orig.hex" --optimized "$W/opt.hex" --nin 6 --nout 1
