@@ -24,6 +24,8 @@ const threadsStub = {
 export default defineConfig({
   base: process.env.VITE_BASE || "/",
   plugins: [threadsStub],
+  // Workers are ES modules: bb.js uses dynamic imports, which IIFE workers cannot code-split.
+  worker: { format: "es", plugins: () => [threadsStub] },
   resolve: {
     alias: [
       { find: "node:child_process", replacement: fileURLToPath(new URL("./src/stubs/child_process.ts", import.meta.url)) },
@@ -41,6 +43,7 @@ export default defineConfig({
         benchmarks: fileURLToPath(new URL("./benchmarks.html", import.meta.url)),
         verify: fileURLToPath(new URL("./verify.html", import.meta.url)),
         guess: fileURLToPath(new URL("./guess.html", import.meta.url)),
+        private: fileURLToPath(new URL("./private.html", import.meta.url)),
       },
     },
   },

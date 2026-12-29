@@ -32,6 +32,9 @@ importers:
       '@forgeout/private':
         specifier: workspace:*
         version: link:../../packages/private
+      '@noir-lang/noir_js':
+        specifier: 1.0.0
+        version: 1.0.0
     devDependencies:
       vite:
         specifier: ^6.4.4
