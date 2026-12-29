@@ -3,3 +3,8 @@ export * from './key.js';
 export * from './wallet.js';
 export * from './limits.js';
 export * from './guess.js';
+export * from './tap.js';
+export * from './chain.js';
+export * from './secret.js';
+export * from './prove-inputs.js';
+export * from './commitment.js';

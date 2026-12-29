@@ -1,5 +1,5 @@
 // Read-only and simulation helpers for the page. Every call goes through an EIP-1193 provider (the wallet).
-import { assertTestnet, plainError, SELECTORS } from './tap.js';
+import { assertTestnet, plainError, PlainError, SELECTORS } from './tap.js';
 import { type Eip1193Provider } from './wallet.js';
 
 export interface QuestionState {
@@ -50,12 +50,16 @@ export async function ensureTestnet(p: Eip1193Provider, hexChainId: string): Pro
   assertTestnet(await chainIdOf(p));
 }
 
-/** eth_call as the wallet would send it. A revert becomes one plain sentence. */
-export async function simulate(p: Eip1193Provider, from: string, to: string, data: string): Promise<string> {
+/**
+ * eth_call as the wallet would send it. A revert becomes one plain sentence (a PlainError).
+ * Use 'pending' when the transaction will be mined after the latest block (for example, asking right after
+ * registering: the contract needs a later block than the registration, and 'latest' is still that block).
+ */
+export async function simulate(p: Eip1193Provider, from: string, to: string, data: string, block: 'latest' | 'pending' = 'latest'): Promise<string> {
   try {
-    return String(await p.request({ method: 'eth_call', params: [{ from, to, data }, 'latest'] }));
+    return String(await p.request({ method: 'eth_call', params: [{ from, to, data }, block] }));
   } catch (e) {
-    throw new Error(plainError(e));
+    throw new PlainError(plainError(e));
   }
 }
 

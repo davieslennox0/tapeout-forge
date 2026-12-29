@@ -96,8 +96,17 @@ const PLAIN: Record<string, string> = {
   'bad proof': 'The proof does not verify for this question. The answer was not recorded.',
 };
 
+/** An error whose message is already a plain sentence. */
+export class PlainError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PlainError';
+  }
+}
+
 /** Turns a wallet or RPC error into one plain sentence. Never includes raw hex. */
 export function plainError(err: unknown): string {
+  if (err instanceof PlainError) return err.message;
   const raw = String((err as { message?: string })?.message ?? err ?? '');
   for (const [key, text] of Object.entries(PLAIN)) {
     if (raw.includes(key)) return text;

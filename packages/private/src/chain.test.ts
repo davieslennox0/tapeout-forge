@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { decodeQuestion, encodeQuestionsCall, ensureTestnet, explorerTxUrl, simulate, waitForReceipt, chainIdOf } from './chain.js';
+import { PlainError, plainError } from './tap.js';
 import type { Eip1193Provider } from './wallet.js';
 
 const w = (v: string | number | bigint) => (typeof v === 'string' ? v.replace(/^0x/, '') : BigInt(v).toString(16)).padStart(64, '0');
@@ -71,6 +72,23 @@ describe('simulation and receipts', () => {
       throw new Error('execution reverted: late');
     });
     await expect(simulate(p, '0x' + '11'.repeat(20), '0x' + '22'.repeat(20), '0x')).rejects.toThrow(/deadline/);
+  });
+
+  it('a plain sentence passes through unchanged, and simulation uses the block tag it is given', async () => {
+    const seenTags: unknown[] = [];
+    const p = fakeProvider((_m, params) => {
+      seenTags.push((params as unknown[])[1]);
+      throw new Error('execution reverted: too early');
+    });
+    let caught: unknown = null;
+    try {
+      await simulate(p, '0x' + '11'.repeat(20), '0x' + '22'.repeat(20), '0x', 'pending');
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(PlainError);
+    expect(plainError(caught)).toMatch(/block after registration/);
+    expect(seenTags).toEqual(['pending']);
   });
 
   it('returns true for a successful receipt and false for a failed one', async () => {
