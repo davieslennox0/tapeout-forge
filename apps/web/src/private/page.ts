@@ -2,7 +2,7 @@
 // Secrets live in this module's memory only, and as the text the person saves or copies. Never in storage,
 // never in a URL, never in a request other than the proof generation inside this tab.
 import {
-  checkSecretShape, checkPrivateLimits, computeCommitment, randomNetlist, randomSalt, buildProveInputs, evalSecretValue,
+  checkSecretShape, checkPrivateLimits, computeCommitment, randomSalt, EXAMPLES, buildProveInputs, evalSecretValue,
   encodeRegister, encodeAsk, encodeSubmit, SecretShapeError, sendTransaction, ensureTestnet,
   testnetAddParams, simulate, readQuestion, readAnswer, questionStatus, waitForReceipt, explorerTxUrl, plainError, PlainError,
   encodeSecretFile, decodeSecretFile, checkSecretRecord, onAccountsChanged, onChainChanged,
@@ -16,6 +16,56 @@ import { proveInWorker, verifyInWorker, ProveError, type ProofResult } from './p
 
 const base = import.meta.env.BASE_URL;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+// ---------- wizard: one step at a time ----------
+// Each step is a section marked data-step. Next moves on only when the step is done, and says why when it is not.
+const STEPS = [
+  { id: 'hide', title: 'Hide', hint: 'hide a netlist or try a ready-made circuit first.', done: () => secret !== null },
+  { id: 'save', title: 'Save', hint: 'save or copy the secret first.', done: () => secretKept },
+  { id: 'connect', title: 'Connect', hint: 'connect your wallet first.', done: () => account !== null },
+  { id: 'register', title: 'Register', hint: 'register the commitment first.', done: () => progress.registered },
+  { id: 'ask', title: 'Ask', hint: 'send the ask first.', done: () => progress.asked },
+  { id: 'answer', title: 'Answer', hint: 'make the proof and send the answer first.', done: () => progress.answered },
+];
+let stepIndex = 0;
+/** What has been confirmed on chain for the current secret. Reset when a new secret is hidden. */
+const progress = { registered: false, asked: false, answered: false };
+
+function renderWizard(): void {
+  STEPS.forEach((st, i) => {
+    const sec = document.querySelector<HTMLElement>(`[data-step="${st.id}"]`);
+    if (sec) sec.hidden = i !== stepIndex;
+  });
+  $('wiz-title').textContent = `Step ${stepIndex + 1} of ${STEPS.length}: ${STEPS[stepIndex].title}`;
+  $('wiz-steps').textContent = STEPS.map((st, i) => `${i + 1} ${st.title}${st.done() ? ' ✓' : ''}`).join('  ·  ');
+  ($('wiz-back') as HTMLButtonElement).disabled = stepIndex === 0;
+  $('wiz-next').textContent = stepIndex === STEPS.length - 1 ? 'Finish' : 'Next';
+}
+
+function wizNext(): void {
+  const st = STEPS[stepIndex];
+  if (stepIndex === STEPS.length - 1) {
+    say('wiz-out', st.done() ? 'All six steps are done.' : `Not yet: ${st.hint}`);
+    renderWizard();
+    return;
+  }
+  if (!st.done()) {
+    say('wiz-out', `Not yet: ${st.hint}`);
+    renderWizard();
+    return;
+  }
+  stepIndex += 1;
+  say('wiz-out', '');
+  renderWizard();
+  $('wizard').scrollIntoView({ block: 'start' });
+}
+
+function wizBack(): void {
+  stepIndex = Math.max(0, stepIndex - 1);
+  say('wiz-out', '');
+  renderWizard();
+  $('wizard').scrollIntoView({ block: 'start' });
+}
 const ZERO = '0x0000000000000000000000000000000000000000';
 
 interface Secret { secret: SecretNetlist; salt: bigint; commit: bigint }
@@ -141,6 +191,7 @@ async function connect(): Promise<string> {
   account = accounts[0];
   await ensureTestnet(p, PRIVATE_CHAIN.chainIdHex, testnetAddParams(PRIVATE_CHAIN));
   listen(p);
+  renderWizard();
   say('wallet-state', `Connected: ${account.slice(0, 6)}…${account.slice(-4)} on X Layer testnet`);
   ($('ask-owner') as HTMLInputElement).value ||= account;
   return account;
@@ -240,7 +291,9 @@ function setSecret(s: SecretNetlist, salt: bigint, commit: bigint, kept: boolean
   secret = { secret: s, salt, commit };
   secretKept = kept;
   lastProof = null;
-  ($('hide-save') as HTMLElement).hidden = false;
+  progress.registered = false;
+  progress.asked = false;
+  progress.answered = false;
   ($('check-go') as HTMLButtonElement).disabled = true;
   ($('ans-send') as HTMLButtonElement).disabled = true;
   say('hide-out', `Hidden. Commitment: ${hex(commit).slice(0, 18)}…  (this is what goes on chain)`);
@@ -266,12 +319,30 @@ async function hideText(): Promise<void> {
   setSecret(s, salt, await computeCommitment(s, salt), false);
 }
 
-async function hideExample(): Promise<void> {
-  const nIn = Number(($('hide-nin') as HTMLInputElement).value);
-  const nOut = Number(($('hide-nout') as HTMLInputElement).value);
-  const s = randomNetlist(nIn, nOut, 16);
+/** The ready-made circuit chosen, if any. Its switches decide the expected answer shown below it. */
+let exampleKey: keyof typeof EXAMPLES | null = null;
+
+/** Hides one of the ready-made circuits, so it can be tried without pasting a netlist. */
+async function useExample(key: keyof typeof EXAMPLES): Promise<void> {
+  const ex = EXAMPLES[key];
   const salt = randomSalt();
-  setSecret(s, salt, await computeCommitment(s, salt), false);
+  setSecret(ex.netlist, salt, await computeCommitment(ex.netlist, salt), false);
+  exampleKey = key;
+  $('ex-title').textContent = `${ex.title}: a circuit with three switches`;
+  ($('ex-panel') as HTMLElement).hidden = false;
+  updateExample();
+  renderWizard();
+}
+
+/** Shows what the answer should be for the switches chosen. Input x has switch 1 as bit 0. */
+function updateExample(): void {
+  if (!exampleKey) return;
+  const ex = EXAMPLES[exampleKey];
+  const ids = ['ex-s0', 'ex-s1', 'ex-s2'];
+  const x = ids.reduce((acc, id, j) => acc | ((($(id) as HTMLInputElement).checked ? 1 : 0) << j), 0);
+  const on = ids.filter((id) => ($(id) as HTMLInputElement).checked).length;
+  const y = evalSecretValue(ex.netlist, x);
+  $('ex-expect').textContent = `Switches on: ${on}. Input x = ${x}. The answer should be ${y} (${ex.answerLabel(y)}). In step 5, enter x = ${x} to check it.`;
 }
 
 function secretText(): string {
@@ -291,7 +362,7 @@ function saveSecretFile(): void {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   secretKept = true;
-  say('hide-out', 'Tried to download the secret file. If nothing was saved, use Copy secret instead.');
+  say('save-out', 'Tried to download the secret file. If nothing was saved, use Copy secret instead.');
   updateGate();
 }
 
@@ -299,7 +370,7 @@ async function copySecret(): Promise<void> {
   const text = secretText();
   await navigator.clipboard.writeText(text);
   secretKept = true;
-  say('hide-out', 'Secret copied. Paste it somewhere safe. Anyone with it can answer for this circuit.');
+  say('save-out', 'Secret copied. Paste it somewhere safe. Anyone with it can answer for this circuit.');
   updateGate();
 }
 
@@ -317,7 +388,6 @@ async function restoreSecret(text: string, source: string): Promise<void> {
   secret = { secret: r.secret, salt: r.salt, commit: r.commit };
   secretKept = true;
   lastProof = null;
-  ($('hide-save') as HTMLElement).hidden = false;
   say('hide-out', `Restored from ${source}. Commitment: ${hex(r.commit).slice(0, 18)}…`);
   updateGate();
 }
@@ -331,6 +401,7 @@ function updateGate(): void {
   else if (!ticked) reason = 'Tick “I saved it” to continue.';
   say('reg-gate', reason);
   ($('reg-go') as HTMLButtonElement).disabled = reason !== '';
+  renderWizard();
 }
 
 // ---------- register and ask ----------
@@ -343,7 +414,9 @@ async function register(): Promise<void> {
   if (asker !== ZERO && !/^0x[0-9a-fA-F]{40}$/.test(asker)) throw new PlainError('The allowed asker must be an address, or blank.');
   const window = Number(($('reg-window') as HTMLSelectElement).value);
   const data = encodeRegister(secret.commit, secret.secret.nIn, secret.secret.nOut, asker, window);
-  await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Register', 'reg-out', (owner) => ({ kind: 'register', owner, commit: secret!.commit }));
+  const r = await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Register', 'reg-out', (owner) => ({ kind: 'register', owner, commit: secret!.commit }));
+  if (r.ok) progress.registered = true;
+  renderWizard();
 }
 
 /** Shows the new question id, full, with a copy button, and fills the answer field. */
@@ -371,7 +444,9 @@ async function ask(): Promise<void> {
   const idHex = await simulate(reader, from, PRIVATE_TAP_ADDRESS, data, 'pending');
   const id = BigInt(idHex);
   showQuestionId(id);
-  await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Ask', 'ask-out', (asker) => ({ kind: 'ask', asker, commit: BigInt(commitText) }), 'pending');
+  const r = await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Ask', 'ask-out', (asker) => ({ kind: 'ask', asker, commit: BigInt(commitText) }), 'pending');
+  if (r.ok) progress.asked = true;
+  renderWizard();
   showQuestionId(id);
 }
 
@@ -399,6 +474,8 @@ async function makeProof(): Promise<void> {
     });
     const y = evalSecretValue(secret.secret, q.x);
     say(out, 'Making the proof. The first time loads about 16 MB in the background. Nothing is saved to your files.');
+    const firstTime = !lastProof;
+    const t0 = performance.now();
     const result = await proveInWorker(inputs, {
       base,
       vk: lastProof?.vk,
@@ -407,7 +484,8 @@ async function makeProof(): Promise<void> {
     lastProof = { ...result, id, y };
     ($('ans-send') as HTMLButtonElement).disabled = false;
     ($('check-go') as HTMLButtonElement).disabled = false;
-    say(out, `Proof ready (${result.proof.length} bytes). Sending it will make the answer ${y} public, even if the transaction fails.`);
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    say(out, `Proof ready in ${secs} s${firstTime ? ' (including loading the prover)' : ''}, ${result.proof.length} bytes. Sending it will make the answer ${y} public, even if the transaction fails.`);
   } catch (e) {
     if (e instanceof ProveError) throw new PlainError(e.message); // fixed sentences only
     throw e;
@@ -427,7 +505,9 @@ async function sendAnswer(): Promise<void> {
   if (!lastProof) throw new PlainError('Make the proof first.');
   const data = encodeSubmit(lastProof.id, lastProof.y, lastProof.proof);
   const answeredId = lastProof.id;
-  await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Answer', 'ans-out', () => ({ kind: 'answer', id: answeredId }));
+  const r = await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Answer', 'ans-out', () => ({ kind: 'answer', id: answeredId }));
+  if (r.ok) progress.answered = true;
+  renderWizard();
 }
 
 // ---------- check ----------
@@ -493,9 +573,13 @@ function showNoWallet(): void {
 function wire(): void {
   installReportButtons();
   on('hide-go', 'hide-out', hideText);
-  on('hide-example', 'hide-out', hideExample);
-  on('save-go', 'hide-out', saveSecretFile);
-  on('copy-secret', 'hide-out', copySecret);
+  on('ex-majority', 'hide-out', () => useExample('majority'));
+  on('ex-count', 'hide-out', () => useExample('count'));
+  ['ex-s0', 'ex-s1', 'ex-s2'].forEach((id) => $(id).addEventListener('change', updateExample));
+  on('save-go', 'save-out', saveSecretFile);
+  on('copy-secret', 'save-out', copySecret);
+  $('wiz-next').addEventListener('click', wizNext);
+  $('wiz-back').addEventListener('click', wizBack);
   on('use-paste', 'hide-out', () => restoreSecret(($('paste-text') as HTMLTextAreaElement).value, 'the pasted text'));
   $('load-file').addEventListener('change', (ev) => {
     const f = (ev.target as HTMLInputElement).files?.[0];
@@ -520,6 +604,7 @@ function wire(): void {
   $('copy-link').addEventListener('click', () => void copyText(location.href, 'copy-link-out', 'Link'));
   showNoWallet();
   updateGate();
+  renderWizard();
   if (notDeployed()) say('reg-out', 'The contract is not deployed yet. Hiding, saving and proving still work here.');
 }
 
