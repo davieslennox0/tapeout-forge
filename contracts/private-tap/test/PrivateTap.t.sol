@@ -233,6 +233,32 @@ contract PrivateTapTest is Test {
         tap.submit(id2, y, _proof("g16"));
     }
 
+    // A changed salt or a changed gate changes the commitment. A proof for the old commitment must not answer
+    // a question on the new one, even with the same input and output.
+    function test_proof_for_another_commitment_rejected() public {
+        (uint256 c, uint256 nIn, uint256 nOut, uint256 x, uint256 y) = _params("g16");
+        uint256 changed = c + 1; // stands for a changed salt or gate: a different commitment
+        _register(tap, ALICE, changed, nIn, nOut, address(0));
+        uint256 id = _ask(tap, ALICE, changed, x);
+        vm.roll(block.number + 1);
+        vm.prank(ALICE);
+        vm.expectRevert(SUMCHECK);
+        tap.submit(id, y, _proof("g16"));
+        assertFalse(_answered(tap, id));
+    }
+
+    // The same proof with the output flipped must not answer the question.
+    function test_flipped_output_with_real_proof_rejected() public {
+        (uint256 c, uint256 nIn, uint256 nOut, uint256 x, uint256 y) = _params("g16");
+        _register(tap, ALICE, c, nIn, nOut, address(0));
+        uint256 id = _ask(tap, ALICE, c, x);
+        vm.roll(block.number + 1);
+        vm.prank(ALICE);
+        vm.expectRevert(SUMCHECK);
+        tap.submit(id, 1 - y, _proof("g16"));
+        assertFalse(_answered(tap, id));
+    }
+
     function test_answer_to_a_different_input_rejected() public {
         (uint256 c, uint256 nIn, uint256 nOut, uint256 x, uint256 y) = _params("g16");
         _register(tap, ALICE, c, nIn, nOut, address(0));
