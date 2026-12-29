@@ -5,7 +5,7 @@ that two netlists compute the same function, look at the committed replay table,
 Tiny Tapeout export directory. Part of [Forgeout](https://forgeout.xyz).
 
 ```
-npm install -g forgeout      # or run once with: npx forgeout@0.1.0 <command>
+npm install -g forgeout      # or run once with: npx forgeout@0.1.1 <command>
 ```
 
 Requires Node.js 20 or newer. The package has no runtime dependencies.
@@ -87,7 +87,7 @@ Check an optimized netlist in CI, with no secrets:
   with:
     node-version: 22
 - name: Verify optimized netlist
-  run: npx --yes forgeout@0.1.0 verify --original netlists/circuit.json --optimized netlists/circuit.optimized.json
+  run: npx --yes forgeout@0.1.1 verify --original netlists/circuit.json --optimized netlists/circuit.optimized.json
 ```
 
 A `verify` that does not PASS exits non-zero and fails the step.

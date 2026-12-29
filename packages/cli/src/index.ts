@@ -17,7 +17,7 @@ import {
   type Netlist,
   type Objective,
 } from "@forgeout/core";
-import { exprToRows } from "./expr.js";
+import { exprToRows, exprToNandNetlist } from "./expr.js";
 import { X_LAYER_COST } from "../../../config/cost.js";
 import { X_LAYER } from "../../../config/chains.js";
 import { verifyOnchain } from "@forgeout/chain";
@@ -70,12 +70,13 @@ function parseArgs(argv: string[]): Args {
   return args;
 }
 
-function loadTarget(args: Args): { nIn: number; tt: bigint; before?: Netlist } {
+function loadTarget(args: Args): { nIn: number; tt: bigint; before?: Netlist; reference?: Netlist } {
   if (!args.file) throw new Error("forgeout optimize: missing <file>");
   const content = readFileSync(args.file, "utf8").trim();
   if (args.format === "expr") {
     const { vars, rows } = exprToRows(content);
-    return { nIn: vars.length, tt: fromRows(rows) };
+    // the NAND netlist built straight from the expression is the reference every candidate must match
+    return { nIn: vars.length, tt: fromRows(rows), reference: exprToNandNetlist(content) };
   }
   if (args.format === "csv") {
     if (args.nin === undefined) throw new Error("forgeout optimize: --nin required for --format csv");
@@ -90,7 +91,8 @@ function loadTarget(args: Args): { nIn: number; tt: bigint; before?: Netlist } {
     const bytes = Uint8Array.from(Buffer.from(content.replace(/^0x/i, ""), "hex"));
     const before = parseNetlist(bytes, args.nin, args.nout);
     const rows = exhaustiveTruthTable(before).map((r) => r[0]);
-    return { nIn: args.nin, tt: fromRows(rows), before };
+    const nandOnly = before.nOut === 1 && before.gates.every((g) => g.kind === "NAND");
+    return { nIn: args.nin, tt: fromRows(rows), before, reference: nandOnly ? before : undefined };
   }
   // default: hex truth table
   if (args.nin === undefined) throw new Error("forgeout optimize: --nin required for --format hex");
@@ -516,11 +518,11 @@ async function main() {
     process.exit(argv.length === 0 ? 0 : 1);
   }
   const args = parseArgs(argv);
-  const { nIn, tt, before } = loadTarget(args);
+  const { nIn, tt, before, reference } = loadTarget(args);
 
   if (before) report("before", before, args.gasFixed, args.gasPerGate);
 
-  const result = optimize(nIn, tt, args.objective, { cref: args.cref });
+  const result = optimize(nIn, tt, args.objective, { cref: args.cref, reference });
   report("after", result.netlist, args.gasFixed, args.gasPerGate);
 
   if (before) {
