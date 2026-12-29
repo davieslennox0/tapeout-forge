@@ -8,7 +8,7 @@
     "dev": "node scripts/redact-gallery.mjs && vite",
     "build": "node scripts/redact-gallery.mjs && vite build",
     "test": "vitest run && node scripts/redact-gallery.mjs && vite build",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "node scripts/redact-gallery.mjs && tsc --noEmit -p ."
   },
   "dependencies": {
     "@forgeout/core": "workspace:*",
