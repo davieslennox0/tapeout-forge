@@ -42,12 +42,74 @@ export async function chainIdOf(p: Eip1193Provider): Promise<number> {
   return Number(BigInt(String(await p.request({ method: 'eth_chainId' }))));
 }
 
-/** Asks the wallet to switch to X Layer testnet, then checks it did. Refuses any other chain. */
-export async function ensureTestnet(p: Eip1193Provider, hexChainId: string): Promise<void> {
-  if ((await chainIdOf(p)) !== Number(BigInt(hexChainId))) {
+export interface ChainAddParams {
+  chainId: string;
+  chainName: string;
+  nativeCurrency: { name: string; symbol: string; decimals: number };
+  rpcUrls: string[];
+  blockExplorerUrls: string[];
+}
+
+/** The parameters for wallet_addEthereumChain, from the testnet config. */
+export function testnetAddParams(c: { chainIdHex: string; name: string; nativeToken: string; rpc: string; rpcFallback: string; explorer: string }): ChainAddParams {
+  return {
+    chainId: c.chainIdHex,
+    chainName: c.name,
+    nativeCurrency: { name: c.nativeToken, symbol: c.nativeToken, decimals: 18 },
+    rpcUrls: [c.rpc, c.rpcFallback],
+    blockExplorerUrls: [c.explorer],
+  };
+}
+
+const UNRECOGNIZED_CHAIN = 4902; // EIP-3326: the wallet does not know this chain
+
+/**
+ * Switches the wallet to X Layer testnet. If the wallet does not know the chain (4902), adds it with our
+ * config values, then checks the chain again. Refuses any other chain.
+ */
+export async function ensureTestnet(p: Eip1193Provider, hexChainId: string, add?: ChainAddParams): Promise<void> {
+  if ((await chainIdOf(p)) === Number(BigInt(hexChainId))) return assertTestnet(await chainIdOf(p));
+  try {
     await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hexChainId }] });
+  } catch (e) {
+    if ((e as { code?: number }).code !== UNRECOGNIZED_CHAIN || !add) throw new PlainError(plainError(e));
+    try {
+      await p.request({ method: 'wallet_addEthereumChain', params: [add] });
+    } catch (addErr) {
+      throw new PlainError(plainError(addErr));
+    }
   }
-  assertTestnet(await chainIdOf(p));
+  try {
+    assertTestnet(await chainIdOf(p));
+  } catch (e) {
+    throw new PlainError((e as Error).message);
+  }
+}
+
+/** The answer(id) view: answered flag and the output. */
+export interface AnswerState {
+  answered: boolean;
+  y: number;
+}
+
+export function decodeAnswer(result: string): AnswerState {
+  const h = result.replace(/^0x/, '');
+  if (h.length !== 2 * 64) throw new Error('unexpected answer data');
+  return { answered: BigInt('0x' + h.slice(0, 64)) === 1n, y: Number(BigInt('0x' + h.slice(64))) };
+}
+
+export async function readAnswer(p: Eip1193Provider, contract: string, id: bigint): Promise<AnswerState> {
+  const data = '0x' + SELECTORS.answer + id.toString(16).padStart(64, '0');
+  return decodeAnswer(String(await p.request({ method: 'eth_call', params: [{ to: contract, data }, 'latest'] })));
+}
+
+export type QuestionStatus = 'none' | 'answered' | 'open' | 'expired';
+
+/** The status a person needs: no such question, already answered, still open, or past its deadline. */
+export function questionStatus(q: QuestionState, a: AnswerState, nowSec: number): QuestionStatus {
+  if (q.deadline === 0 || /^0x0+$/.test(q.owner)) return 'none';
+  if (a.answered) return 'answered';
+  return nowSec <= q.deadline ? 'open' : 'expired';
 }
 
 /**

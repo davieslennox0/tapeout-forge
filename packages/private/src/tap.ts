@@ -107,6 +107,7 @@ export class PlainError extends Error {
 /** Turns a wallet or RPC error into one plain sentence. Never includes raw hex. */
 export function plainError(err: unknown): string {
   if (err instanceof PlainError) return err.message;
+  if ((err as { code?: number })?.code === 4001) return 'You cancelled this in your wallet. Nothing was sent.';
   const raw = String((err as { message?: string })?.message ?? err ?? '');
   for (const [key, text] of Object.entries(PLAIN)) {
     if (raw.includes(key)) return text;

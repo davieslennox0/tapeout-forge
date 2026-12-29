@@ -10,3 +10,6 @@ export * from './prove-inputs.js';
 export * from './commitment.js';
 export * from './rules.js';
 export * from './guess-game.js';
+export * from './wallet-events.js';
+export * from './secret-file.js';
+export * from './wallet-config.js';
