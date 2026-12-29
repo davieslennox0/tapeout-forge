@@ -17,7 +17,7 @@ import {
   type Netlist,
   type Objective,
 } from "@forgeout/core";
-import { exprToRows } from "./expr.js";
+import { exprToRows, exprToNandNetlist } from "./expr.js";
 import { X_LAYER_COST } from "../../../config/cost.js";
 import { X_LAYER } from "../../../config/chains.js";
 import { verifyOnchain } from "@forgeout/chain";
@@ -70,12 +70,13 @@ function parseArgs(argv: string[]): Args {
   return args;
 }
 
-function loadTarget(args: Args): { nIn: number; tt: bigint; before?: Netlist } {
+function loadTarget(args: Args): { nIn: number; tt: bigint; before?: Netlist; reference?: Netlist } {
   if (!args.file) throw new Error("forgeout optimize: missing <file>");
   const content = readFileSync(args.file, "utf8").trim();
   if (args.format === "expr") {
     const { vars, rows } = exprToRows(content);
-    return { nIn: vars.length, tt: fromRows(rows) };
+    // the NAND netlist built straight from the expression is the reference every candidate must match
+    return { nIn: vars.length, tt: fromRows(rows), reference: exprToNandNetlist(content) };
   }
   if (args.format === "csv") {
     if (args.nin === undefined) throw new Error("forgeout optimize: --nin required for --format csv");
@@ -90,7 +91,8 @@ function loadTarget(args: Args): { nIn: number; tt: bigint; before?: Netlist } {
     const bytes = Uint8Array.from(Buffer.from(content.replace(/^0x/i, ""), "hex"));
     const before = parseNetlist(bytes, args.nin, args.nout);
     const rows = exhaustiveTruthTable(before).map((r) => r[0]);
-    return { nIn: args.nin, tt: fromRows(rows), before };
+    const nandOnly = before.nOut === 1 && before.gates.every((g) => g.kind === "NAND");
+    return { nIn: args.nin, tt: fromRows(rows), before, reference: nandOnly ? before : undefined };
   }
   // default: hex truth table
   if (args.nin === undefined) throw new Error("forgeout optimize: --nin required for --format hex");
@@ -448,6 +450,9 @@ const USAGE =
   "forgeout - TapeOut circuit compiler/optimizer/replay/dry-run/silicon-export CLI\n\n" +
   "usage:\n" +
   "  forgeout optimize <file> --format hex|csv|expr|netlist [--nin N] [--nout N] --objective area|depth|balanced [--cref N] [--count-buffers] [--out path]\n" +
+  "      optimize is single-output only (multi-output netlists are refused with exit 1);\n" +
+  "      results are not guaranteed minimal above 3 inputs; 18+ inputs can take several minutes;\n" +
+  "      near 20 inputs it can take many minutes (exact checking is 2^n rows)\n" +
   "  forgeout verify-onchain --processor <addr> --id <n> --inputs <hex> [--netlist-hex <file> --nin N --nout N]\n" +
   "  forgeout verify --original <file> --optimized <file> [--nin N --nout M]\n" +
   "      (checks two netlists compute the same function, up to 20 inputs, combinational NAND-only;\n" +
@@ -516,11 +521,20 @@ async function main() {
     process.exit(argv.length === 0 ? 0 : 1);
   }
   const args = parseArgs(argv);
-  const { nIn, tt, before } = loadTarget(args);
+  // Checked before anything is loaded or printed, so a refused run writes no output at all.
+  if (args.nout !== undefined && args.nout > 1) {
+    throw new Error("optimize supports one output for now; `forgeout verify` supports several");
+  }
+  const { nIn, tt, before, reference } = loadTarget(args);
+  if (before && before.nOut > 1) {
+    throw new Error("optimize supports one output for now; `forgeout verify` supports several");
+  }
+  // Exhaustive checking is 2^nIn rows: 18+ inputs take minutes, so say so before the work starts.
+  if (nIn >= 18) console.error("this can take several minutes");
 
   if (before) report("before", before, args.gasFixed, args.gasPerGate);
 
-  const result = optimize(nIn, tt, args.objective, { cref: args.cref });
+  const result = optimize(nIn, tt, args.objective, { cref: args.cref, reference });
   report("after", result.netlist, args.gasFixed, args.gasPerGate);
 
   if (before) {

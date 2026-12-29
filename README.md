@@ -39,6 +39,11 @@ python3 packages/core/scripts/verify_independent.py      # offline independent r
 pnpm --filter @forgeout/web build                        # static web app in apps/web/dist - same engine, no server
 ```
 
+`optimize` is single-output only: a multi-output netlist is refused with exit 1 before any output is
+printed or written. `verify` handles several outputs. Above 3 inputs the result is not guaranteed
+minimal, and 18 or more inputs print "this can take several minutes" to stderr first (near 20
+inputs it can take many minutes).
+
 The CLI is named `forgeout` (npm package `forgeout`); it is unrelated to Foundry's `forge` binary. The web
 app's browser build has no native ABC binary, so `optimize()` falls back to its own
 exact-synthesis path there - the same fallback used anywhere ABC happens to be missing from
@@ -68,10 +73,11 @@ is validated.
 
 ## Limits
 
-- **The live web app optimizes single-output circuits only.** It calls `optimize()` once against
-  one truth table. Multi-output circuits (like the FabX tasks and the fourier39 benchmark) go
-  through the per-output pipeline instead - the CLI, or `benchmarks/fourier39/run.ts` - which
-  optimizes each output bit independently and re-verifies the combined result.
+- **The live web app and `forgeout optimize` handle single-output circuits only.** Each calls
+  `optimize()` once against one truth table, and the CLI refuses a netlist with more than one
+  output (exit 1, no output written). Multi-output circuits (like the FabX tasks and the fourier39
+  benchmark) are optimized per output by `benchmarks/fourier39/run.ts`, which optimizes each output
+  bit independently and re-verifies the combined result; the CLI does not do this.
 - **No proven-exact synthesis above 3 inputs.** Above `nIn=3`, optimization is heuristic
   (ABC- or Shannon-decomposition-based), not provably minimal; 13 of the 46 FabX tasks still lose
   outright.

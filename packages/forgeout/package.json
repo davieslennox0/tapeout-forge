@@ -1,6 +1,6 @@
 {
   "name": "forgeout",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Forgeout CLI: optimize, verify and export TapeOut netlists from the command line",
   "license": "Apache-2.0",
   "homepage": "https://forgeout.xyz",
@@ -14,7 +14,7 @@
   },
   "type": "module",
   "bin": {
-    "forgeout": "./dist/forgeout.mjs"
+    "forgeout": "dist/forgeout.mjs"
   },
   "files": [
     "dist/forgeout.mjs",

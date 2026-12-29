@@ -10,3 +10,4 @@ export * from "./equivalence.js";
 export * from "./cost.js";
 export * from "./certificate.js";
 export * from "./verify-certificate.js";
+export * from "./rewrite.js";

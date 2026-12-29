@@ -10,6 +10,8 @@ import type { TruthTable } from "./truthtable.js";
 import { exactSynthesize, EXACT_SYNTHESIS_MAX_INPUTS } from "./exact.js";
 import { circuitDepth, structuralHash } from "./aig.js";
 import { checkEquivalence } from "./equivalence.js";
+import { exhaustiveTruthTable } from "./simulate.js";
+import { rewriteExact } from "./rewrite.js";
 
 export type Objective = "area" | "depth" | "balanced" | "c";
 
@@ -311,92 +313,105 @@ export interface OptimizeResult {
   metCref4xCap: boolean | null; // null if no cref given
 }
 
+export interface OptimizeOptions {
+  cref?: number;
+  /**
+   * The netlist the caller wants improved (single output, NAND-only). It is always a candidate, so
+   * the result is never worse than it on the chosen objective. Every candidate must be equivalent
+   * to it (checkEquivalence) or it is dropped; the reference itself must match the truth table.
+   */
+  reference?: Netlist;
+  /** Extra single-output candidates built by the caller (e.g. from an expression). Same rules as `reference`. */
+  seeds?: Netlist[];
+}
+
 /**
- * Synthesizes a single-output combinational netlist for `tt` over `nIn`
- * inputs. Tries a small Pareto front (2 variable orderings: natural and
- * reversed - NOT an exhaustive search over all n! orderings, a documented
- * scope choice) and picks per `objective`. Every candidate is deduped
- * (area-improving, depth-neutral) before scoring. If `cref` is given and a
- * candidate already reaches C <= cref/4 (the FabX q-cap), later candidates
- * are skipped (BUILD.md 1.5's "stop at C <= Cref/4").
+ * Synthesizes a single-output combinational netlist for `tt` over `nIn` inputs.
+ * Candidates: Shannon synthesis under every variable order (all n! orders for n <= 4, the natural
+ * and reversed orders otherwise), each deduped; the trivial literal if the function is one; the
+ * caller's `reference` and `seeds`, each deduped. Every candidate must pass checkEquivalence against
+ * the reference (or against the synthesized netlist when there is no reference), or it is dropped.
+ * The result is the best candidate for the objective. If `cref` is given and a candidate already
+ * reaches C <= cref/4 (the FabX q-cap), further synthesis orders are skipped (BUILD.md 1.5).
  */
 export function optimize(
   nIn: number,
   tt: TruthTable,
   objective: Objective = "balanced",
-  opts?: { cref?: number }
+  opts?: OptimizeOptions
 ): OptimizeResult {
   if (nIn > 20) throw new NetlistError("optimize: nIn > 20 impractical for exhaustive truth tables");
 
-  const trivial = literalNetlistIfTrivial(nIn, tt);
-  if (trivial) {
-    const gates = trivial.gates.length;
-    const depth = circuitDepth(trivial);
-    const c = computeC(gates, depth);
-    return { netlist: trivial, objective, gates, depth, c, metCref4xCap: opts?.cref !== undefined ? c <= opts.cref / 4 : null };
-  }
+  const ref = opts?.reference && opts.reference.nIn === nIn && opts.reference.nOut === 1 ? opts.reference : undefined;
+  const cap = opts?.cref !== undefined ? opts.cref / 4 : undefined;
 
-  const orders = [
-    Array.from({ length: nIn }, (_, i) => i),
-    Array.from({ length: nIn }, (_, i) => nIn - 1 - i),
-  ];
-
-  const candidates: { netlist: Netlist; gates: number; depth: number; c: number }[] = [];
-  for (const order of orders) {
+  const pool: Netlist[] = [];
+  for (const order of variableOrders(nIn)) {
     const ctx: BuildCtx = { nl: [], memo: new Map(), nInTotal: nIn };
-    const permutedTt = permuteBits(tt, nIn, order);
-    const outSig = synthesizeWithOrder(ctx, order, permutedTt);
-    const built = finalize(ctx, nIn, outSig);
-    const deduped = dedupe(built).netlist;
-    const gates = deduped.gates.length;
-    const depth = circuitDepth(deduped);
-    const c = computeC(gates, depth);
-    candidates.push({ netlist: deduped, gates, depth, c });
-    if (opts?.cref !== undefined && c <= opts.cref / 4) break; // cap already reached, stop early
+    const outSig = synthesizeWithOrder(ctx, order, permuteBits(tt, nIn, order));
+    const deduped = dedupe(finalize(ctx, nIn, outSig)).netlist;
+    pool.push(deduped);
+    if (cap !== undefined && computeC(deduped.gates.length, circuitDepth(deduped)) <= cap) break;
+  }
+  const trivial = literalNetlistIfTrivial(nIn, tt);
+  if (trivial) pool.push(trivial);
+  if (ref) pool.push(ref, dedupe(ref).netlist);
+  for (const seed of opts?.seeds ?? []) {
+    if (seed.nIn === nIn && seed.nOut === 1) pool.push(seed, dedupe(seed).netlist);
   }
 
-  // BUILD.md 1c.2: also try ABC (optional, never required) on our own best-so-far
-  // candidate. Every ABC result is re-verified against that candidate's netlist
-  // (already known correct, built directly from `tt`) before being trusted - a
-  // mismatch is silently dropped, never surfaced as a usable candidate. Since
-  // these are ADDED to `candidates` (not substituted), the final result can only
-  // match or beat the non-ABC baseline on every objective, never regress it.
+  const spec = ref ?? pool[0];
+  if (!matchesTruthTable(spec, tt, nIn)) {
+    throw new NetlistError("optimize: the reference netlist does not match the truth table");
+  }
+
+  // Collect the distinct candidates first; each one is checked against the spec before it can be
+  // returned. Identical netlists (e.g. a rewrite that changed nothing) are collected once.
+  const seenKeys = new Set<string>();
+  const unverified: { netlist: Netlist; gates: number; depth: number; c: number }[] = [];
+  const add = (nl: Netlist) => {
+    const key = `${nl.nIn}/${nl.nOut}/${JSON.stringify(nl.gates)}`;
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    const gates = nl.gates.length;
+    const depth = circuitDepth(nl);
+    unverified.push({ netlist: nl, gates, depth, c: computeC(gates, depth) });
+  };
+  // local rewriting (exact 1-3 input cones) of every candidate, added as its own candidate
+  for (const nl of [...pool]) pool.push(rewriteExact(nl));
+  for (const nl of pool) add(nl);
+
+  // BUILD.md 1c.2: also try ABC (optional, never required) on our own synthesized netlist. Its
+  // results are checked against the spec like every other candidate, and added, not substituted.
   if (isAbcOnPath()) {
-    const baseline = candidates[0].netlist;
-    for (const abcNl of tryAbcCandidates(baseline)) {
-      let verified = false;
-      try {
-        verified = checkEquivalence(abcNl, baseline).equivalent;
-      } catch {
-        verified = false;
-      }
-      if (!verified) continue;
-      const gates = abcNl.gates.length;
-      const depth = circuitDepth(abcNl);
-      const c = computeC(gates, depth);
-      candidates.push({ netlist: abcNl, gates, depth, c });
+    for (const abcNl of tryAbcCandidates(pool[0])) add(abcNl);
+  }
+
+  // The exhaustive check is the expensive part at 14+ inputs, so candidates are checked in order of
+  // the objective, best first, and the first one that passes is returned. That is the same choice
+  // as taking the best of all verified candidates, because the best candidate for any objective is
+  // never dominated (gates, depth, and the buffered C all grow with gates and depth).
+  const score = (c: { gates: number; depth: number }): number => {
+    if (objective === "area") return c.gates;
+    if (objective === "depth") return c.depth;
+    if (objective === "c") return bufferedC(c.gates, c.depth);
+    return c.gates + c.depth; // balanced
+  };
+  unverified.sort((x, y) => score(x) - score(y) || x.depth - y.depth);
+  let best: (typeof unverified)[number] | undefined;
+  for (const cand of unverified) {
+    let ok = false;
+    try {
+      ok = checkEquivalence(cand.netlist, spec).equivalent;
+    } catch {
+      ok = false;
+    }
+    if (ok) {
+      best = cand;
+      break;
     }
   }
-
-  // Pareto filter (drop dominated candidates: another one is <= in both gates and depth, strictly < in at least one).
-  const frontier = candidates.filter(
-    (cand, i) =>
-      !candidates.some(
-        (other, j) =>
-          j !== i &&
-          other.gates <= cand.gates &&
-          other.depth <= cand.depth &&
-          (other.gates < cand.gates || other.depth < cand.depth)
-      )
-  );
-
-  let best = frontier[0];
-  for (const cand of frontier) {
-    if (objective === "area" && cand.gates < best.gates) best = cand;
-    else if (objective === "depth" && cand.depth < best.depth) best = cand;
-    else if (objective === "balanced" && cand.gates + cand.depth < best.gates + best.depth) best = cand;
-    else if (objective === "c" && bufferedC(cand.gates, cand.depth) < bufferedC(best.gates, best.depth)) best = cand;
-  }
+  if (!best) throw new NetlistError("optimize: no candidate passed the equivalence check");
 
   return {
     netlist: best.netlist,
@@ -406,4 +421,29 @@ export function optimize(
     c: best.c,
     metCref4xCap: opts?.cref !== undefined ? best.c <= opts.cref / 4 : null,
   };
+}
+
+/** Variable orders to synthesize under: all n! for n <= 4, else the natural and reversed orders. */
+function variableOrders(nIn: number): number[][] {
+  const identity = Array.from({ length: nIn }, (_, i) => i);
+  if (nIn > 4) return [identity, [...identity].reverse()];
+  const out: number[][] = [];
+  const build = (prefix: number[], rest: number[]) => {
+    if (rest.length === 0) {
+      out.push(prefix);
+      return;
+    }
+    for (let i = 0; i < rest.length; i++) build([...prefix, rest[i]], rest.filter((_, j) => j !== i));
+  };
+  build([], identity);
+  return out;
+}
+
+/** True when nl's single output equals tt on every row (exhaustive). */
+function matchesTruthTable(nl: Netlist, tt: TruthTable, nIn: number): boolean {
+  const rows = exhaustiveTruthTable(nl);
+  for (let x = 0; x < 1 << nIn; x++) {
+    if (rows[x][0] !== Number((tt >> BigInt(x)) & 1n)) return false;
+  }
+  return true;
 }
