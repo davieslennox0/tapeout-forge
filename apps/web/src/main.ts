@@ -139,6 +139,8 @@ $('dl').addEventListener('click', () => {
 type GalleryRow = {
   id: number; name: string; nIn: number; nOut: number; Cref: number; C: number; q: number;
   netlistHex?: string; calldata?: string; // absent when built with REVEAL_NETLISTS=false
+  nameEn?: string; // English name, shown under the Chinese one
+  tapeout?: { circuitId: number; tapeoutTx: string; status: string } | null; // set once the circuit is taped out
 };
 const galleryRows = gallery as GalleryRow[];
 const PAGE_SIZES = [10, 20, galleryRows.length]; // galleryRows.length acts as "All" (22)

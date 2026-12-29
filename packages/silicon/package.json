@@ -9,7 +9,8 @@
     "@forgeout/core": "workspace:*"
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
     "vitest": "^4.1.12"
