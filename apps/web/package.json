@@ -10,7 +10,8 @@
     "test": "vitest run && node scripts/redact-gallery.mjs && vite build"
   },
   "dependencies": {
-    "@forgeout/core": "workspace:*"
+    "@forgeout/core": "workspace:*",
+    "@forgeout/private": "workspace:*"
   },
   "devDependencies": {
     "vite": "^6.4.4",

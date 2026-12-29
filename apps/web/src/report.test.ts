@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { scrubForReport, buildReportUrl, recordWalletTxHash, clearReportState } from './report.js';
 import { REPORT_PROBLEM_URL } from './config.js';
+import type { WalletTxHash } from '@forgeout/private';
+
+// Tests stand in for the wallet: they build the branded value the same way sendTransaction returns it.
+const asWalletHash = (s: string) => s as WalletTxHash;
 
 describe('report: nothing about the circuit leaves the page', () => {
   it('scrubs hex netlists, long hex runs and bit strings from error text', () => {
@@ -43,10 +47,10 @@ describe('report: transaction hash field', () => {
 
   it('a wallet-returned hash of exactly 0x + 64 hex is shown as its own field', () => {
     clearReportState();
-    recordWalletTxHash(GOOD);
+    recordWalletTxHash(asWalletHash(GOOD));
     const body = new URL(buildReportUrl('/private.html', 'UA', null, null)).searchParams.get('body');
     expect(body).not.toContain('Transaction:');
-    const url = buildReportUrl('/private.html', 'UA', null, GOOD);
+    const url = buildReportUrl('/private.html', 'UA', null, asWalletHash(GOOD));
     expect(new URL(url).searchParams.get('body')).toContain(`Transaction: ${GOOD}`);
     clearReportState();
   });
@@ -54,7 +58,8 @@ describe('report: transaction hash field', () => {
   it('rejects anything that is not exactly 0x + 64 hex characters', () => {
     clearReportState();
     for (const bad of ['0x' + 'ab'.repeat(31), '0x' + 'ab'.repeat(33), 'ab'.repeat(32), '0xZZ' + 'ab'.repeat(31), 42, null, undefined]) {
-      recordWalletTxHash(bad);
+      // Deliberately wrong at runtime: the cast bypasses the type to check the runtime guard.
+      recordWalletTxHash(bad as unknown as WalletTxHash);
       const url = buildReportUrl('/private.html', 'UA', null, null);
       expect(url).not.toContain('Transaction');
     }

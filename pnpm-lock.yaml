@@ -26,6 +26,9 @@ importers:
       '@forgeout/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@forgeout/private':
+        specifier: workspace:*
+        version: link:../../packages/private
     devDependencies:
       vite:
         specifier: ^6.4.4
@@ -70,6 +73,8 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+
+  packages/private: {}
 
   packages/silicon:
     dependencies:

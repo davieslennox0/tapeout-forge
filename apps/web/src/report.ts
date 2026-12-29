@@ -2,18 +2,19 @@
 // error text only. It never carries a circuit, a netlist, a truth table or a salt: error text is
 // scrubbed of hex and bit strings before it is used.
 import { REPORT_PROBLEM_URL } from './config.js';
+import type { WalletTxHash } from '@forgeout/private';
 
 let lastError: string | null = null;
-let lastTxHash: string | null = null;
+let lastTxHash: WalletTxHash | null = null;
 
 const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
 
 /**
- * Records a transaction hash for the report. Only the wallet's own eth_sendTransaction result may be
- * passed here, never text from an error. Anything that is not exactly 0x + 64 hex characters is dropped.
+ * Records a transaction hash for the report. Accepts only a WalletTxHash, which only the wallet send
+ * function in @forgeout/private can create. A plain string does not type-check here.
  */
-export function recordWalletTxHash(walletResult: unknown): void {
-  lastTxHash = typeof walletResult === 'string' && TX_HASH.test(walletResult) ? walletResult : null;
+export function recordWalletTxHash(hash: WalletTxHash): void {
+  lastTxHash = TX_HASH.test(hash) ? hash : null;
 }
 
 /** Test and reset hook. */
@@ -36,7 +37,7 @@ export function recordError(message: string): void {
 }
 
 /** Builds the prefilled issue URL. Kept separate so a form can replace it later. */
-export function buildReportUrl(page: string, browser: string, error: string | null, txHash: string | null = null): string {
+export function buildReportUrl(page: string, browser: string, error: string | null, txHash: WalletTxHash | null = null): string {
   const body = [
     `Page: ${page}`,
     `Browser: ${browser}`,
