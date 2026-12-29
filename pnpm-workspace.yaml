@@ -3,3 +3,5 @@ packages:
   - apps/*
 allowBuilds:
   esbuild: true
+  # bb.js -> msgpackr: its native speed-up is optional; msgpackr falls back to JavaScript. Not built on purpose.
+  msgpackr-extract: false

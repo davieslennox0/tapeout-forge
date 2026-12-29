@@ -10,16 +10,28 @@ import { fileURLToPath } from "node:url";
 // VITE_BASE=./ for a DeWEB build (relative asset paths; the gateway doesn't serve from a real
 // root), matching the convention used by sibling TapeOut Accelerate projects (e.g. proofdrop's
 // `VITE_BASE=./ pnpm build`). Defaults to "/" for the ordinary forgeout.xyz build, unchanged.
+// bb.js's threaded wasm bundle (4 MB) is never used: the page is single-threaded. Resolve its import to
+// a stub so the bundle is not built or downloaded (see src/stubs/barretenberg-threads.ts).
+const threadsStub = {
+  name: "forgeout-no-threads-bundle",
+  enforce: "pre" as const,
+  resolveId(source: string) {
+    if (/barretenberg-threads\.js$/.test(source)) return fileURLToPath(new URL("./src/stubs/barretenberg-threads.ts", import.meta.url));
+    return null;
+  },
+};
+
 export default defineConfig({
   base: process.env.VITE_BASE || "/",
+  plugins: [threadsStub],
   resolve: {
-    alias: {
-      "node:child_process": fileURLToPath(new URL("./src/stubs/child_process.ts", import.meta.url)),
-      "node:fs": fileURLToPath(new URL("./src/stubs/fs.ts", import.meta.url)),
-      "node:os": fileURLToPath(new URL("./src/stubs/os.ts", import.meta.url)),
-      "node:path": fileURLToPath(new URL("./src/stubs/path.ts", import.meta.url)),
-      "node:url": fileURLToPath(new URL("./src/stubs/url.ts", import.meta.url)),
-    },
+    alias: [
+      { find: "node:child_process", replacement: fileURLToPath(new URL("./src/stubs/child_process.ts", import.meta.url)) },
+      { find: "node:fs", replacement: fileURLToPath(new URL("./src/stubs/fs.ts", import.meta.url)) },
+      { find: "node:os", replacement: fileURLToPath(new URL("./src/stubs/os.ts", import.meta.url)) },
+      { find: "node:path", replacement: fileURLToPath(new URL("./src/stubs/path.ts", import.meta.url)) },
+      { find: "node:url", replacement: fileURLToPath(new URL("./src/stubs/url.ts", import.meta.url)) },
+    ],
   },
   build: {
     outDir: "dist",
@@ -28,6 +40,7 @@ export default defineConfig({
         main: fileURLToPath(new URL("./index.html", import.meta.url)),
         benchmarks: fileURLToPath(new URL("./benchmarks.html", import.meta.url)),
         verify: fileURLToPath(new URL("./verify.html", import.meta.url)),
+        guess: fileURLToPath(new URL("./guess.html", import.meta.url)),
       },
     },
   },

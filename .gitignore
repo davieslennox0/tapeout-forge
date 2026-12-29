@@ -14,3 +14,4 @@ contracts/private-tap/lib/
 contracts/private-tap/out/
 contracts/private-tap/cache/
 circuits/*/target/
+circuits/target/
