@@ -100,15 +100,7 @@
   </section>
   <section class="panel" id="sec-guide" style="margin-top:24px" aria-labelledby="guide-title">
     <h2 id="guide-title" style="font-size:20px;margin-bottom:8px">Try it all</h2>
-    <ol style="margin:0;padding-left:22px;font-size:15px;line-height:1.7">
-      <li>Hide a netlist (step 1).</li>
-      <li>Save the secret: download it, copy it, or both. Keep it somewhere safe.</li>
-      <li>Register the commitment (step 2). Tick “I saved it” first.</li>
-      <li>Ask a question about one input (step 2).</li>
-      <li>Answer it: make the proof, then send the answer (step 3).</li>
-    </ol>
-    <p class="muted" style="margin:12px 0 0;font-size:15px">One wallet can do all of this: it is the owner, the asker and the answerer. To ask as someone else, use a second wallet.
-      After a page reload, the secret is gone from the page: load your secret file, or paste it, before you answer.</p>
+    <p class="muted" style="margin:0;font-size:15px">Hide a circuit, save its secret, then register, ask and answer.</p>
   </section>
   <section class="panel" id="sec-nowallet" style="margin-top:20px" hidden aria-labelledby="nowallet-title">
     <h2 id="nowallet-title" style="font-size:20px;margin-bottom:8px">No wallet found</h2>
@@ -160,9 +152,14 @@
         <button type="button" class="btn btn-primary" id="save-go">Save secret file</button>
         <a href="#" id="copy-secret">Copy secret instead</a>
       </div>
+      <div id="secret-box-wrap" hidden style="margin-top:12px">
+        <p id="secret-box-text" style="font-size:15px;margin:0 0 6px"></p>
+        <textarea id="secret-box" class="mono" readonly rows="6" style="width:100%;font-size:13px" aria-label="Your secret"></textarea>
+      </div>
       <label style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--text);margin-top:16px">
-        <input id="saved-check" type="checkbox"> I saved it
+        <input id="saved-check" type="checkbox" disabled> I saved it
       </label>
+      <p id="save-hint" class="muted" style="font-size:14px;margin:6px 0 0"></p>
       <p id="save-out" aria-live="polite" style="margin-top:12px"></p>
     </div>
 

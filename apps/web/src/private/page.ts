@@ -74,6 +74,7 @@ function resetAll(): void {
   exampleKey = null;
   ['ex-s0', 'ex-s1', 'ex-s2'].forEach((id) => ((($(id) as HTMLInputElement).checked = false)));
   ($('saved-check') as HTMLInputElement).checked = false;
+  ($('secret-box-wrap') as HTMLElement).hidden = true;
   ($('hide-text') as HTMLTextAreaElement).value = '';
   ($('ans-prove') as HTMLElement).hidden = false;
   ($('ans-send') as HTMLElement).hidden = true;
@@ -370,6 +371,7 @@ function setSecret(s: SecretNetlist, salt: bigint, commit: bigint, kept: boolean
   secret = { secret: s, salt, commit };
   secretKept = kept;
   lastProof = null;
+  ($('secret-box-wrap') as HTMLElement).hidden = true;
   progress.registered = false;
   progress.asked = false;
   progress.answered = false;
@@ -433,14 +435,39 @@ function saveSecretFile(): void {
   secretKept = true;
   say('save-out', 'Tried to download the secret file. If nothing was saved, use Copy secret instead.');
   updateGate();
+  advance();
 }
 
+/** Copies the secret. If the browser blocks copying, the secret is shown in a box to select and copy by hand. */
 async function copySecret(): Promise<void> {
   const text = secretText();
-  await navigator.clipboard.writeText(text);
-  secretKept = true;
-  say('save-out', 'Secret copied. Paste it somewhere safe. Anyone with it can answer for this circuit.');
+  let copied = false;
+  try {
+    if (!navigator.clipboard) throw new Error('no clipboard');
+    await navigator.clipboard.writeText(text);
+    copied = true;
+  } catch {
+    copied = false;
+  }
+  if (copied) {
+    secretKept = true;
+    ($('secret-box-wrap') as HTMLElement).hidden = true;
+    say('save-out', 'Secret copied. Paste it somewhere safe. Anyone with it can answer for this circuit.');
+  } else {
+    showSecretBox(text);
+  }
   updateGate();
+  advance();
+}
+
+/** The secret, shown for selecting and copying by hand. The secret counts as saved once it is on screen. */
+function showSecretBox(text: string): void {
+  secretKept = true;
+  ($('secret-box') as HTMLTextAreaElement).value = text;
+  ($('secret-box-text') as HTMLElement).textContent = 'Copying is blocked here. Select this text and copy it.';
+  ($('secret-box-wrap') as HTMLElement).hidden = false;
+  say('save-out', '');
+  ($('secret-box') as HTMLTextAreaElement).select();
 }
 
 /** Restores a secret from its text (a file or a paste). Refused unless it opens its commitment. */
@@ -464,7 +491,10 @@ async function restoreSecret(text: string, source: string): Promise<void> {
 
 // ---------- gate: Register needs a saved secret and the tick ----------
 function updateGate(): void {
-  const ticked = ($('saved-check') as HTMLInputElement).checked;
+  const box = $('saved-check') as HTMLInputElement;
+  box.disabled = !secretKept;
+  say('save-hint', secretKept ? '' : 'Save or copy the secret first.');
+  const ticked = box.checked;
   let reason = '';
   if (!secret) reason = 'Hide a netlist or restore your secret first (step 1).';
   else if (!secretKept) reason = 'Save or copy the secret first.';
