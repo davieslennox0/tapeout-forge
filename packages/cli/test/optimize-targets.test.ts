@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { optimize, fromRows, checkEquivalence, evalCombinational } from "@forgeout/core";
-import { exprToRows, exprToNandNetlist } from "../src/expr.js";
+import { exprToRows, exprToNandNetlist } from "@forgeout/core";
 
 // Area targets for single-output expressions: the optimizer must reach these gate counts.
 const TARGETS: [string, number][] = [

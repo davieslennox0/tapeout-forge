@@ -17,7 +17,7 @@ import {
   type Netlist,
   type Objective,
 } from "@forgeout/core";
-import { exprToRows, exprToNandNetlist } from "./expr.js";
+import { exprToRows, exprToNandNetlist } from "@forgeout/core";
 import { X_LAYER_COST } from "../../../config/cost.js";
 import { X_LAYER } from "../../../config/chains.js";
 import { verifyOnchain } from "@forgeout/chain";

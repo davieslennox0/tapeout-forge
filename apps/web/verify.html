@@ -64,10 +64,18 @@
 
 <section class="wrap" style="padding:24px 32px 72px">
   <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:stretch">
+    <div style="flex:1 1 460px;min-width:0;display:flex;flex-direction:column;gap:16px">
+      <ol class="panel" style="margin:0;padding:20px 20px 20px 40px;display:flex;flex-direction:column;gap:8px;font-size:15px">
+        <li>Paste the original circuit in the first box.</li>
+        <li>Paste the optimized circuit in the second box.</li>
+        <li>Press Verify. PASS means they compute the same result for every input.</li>
+      </ol>
+      <p class="dim" style="margin:0;font-size:14px">A netlist is a list of NAND gates. Each gate reads two earlier signals, and the last gate or gates are the outputs.</p>
+    </div>
     <div class="panel" style="flex:1 1 460px;min-width:0;display:flex;flex-direction:column;gap:20px">
-      <div style="display:flex;flex-wrap:wrap;gap:16px">
-        <div style="flex:1 1 90px"><label for="nin">nIn <span class="dim">(hex only)</span></label><input id="nin" type="text" inputmode="numeric" placeholder="auto" style="width:100%"></div>
-        <div style="flex:1 1 90px"><label for="nout">nOut <span class="dim">(hex only)</span></label><input id="nout" type="text" inputmode="numeric" placeholder="auto" style="width:100%"></div>
+      <div id="hexfields" hidden style="display:flex;flex-wrap:wrap;gap:16px">
+        <div style="flex:1 1 90px"><label for="nin">nIn <span class="dim">(raw hex only)</span></label><input id="nin" type="text" inputmode="numeric" placeholder="auto" style="width:100%"></div>
+        <div style="flex:1 1 90px"><label for="nout">nOut <span class="dim">(raw hex only)</span></label><input id="nout" type="text" inputmode="numeric" placeholder="auto" style="width:100%"></div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px">
         <label for="orig">Original netlist <span class="dim">(JSON {netlistHex, nIn, nOut}, or hex)</span></label>
@@ -81,7 +89,8 @@
       <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
         <button id="run" type="button" class="btn btn-primary">Verify</button>
         <button id="cancel" type="button" class="btn" hidden>Cancel</button>
-        <button id="example" type="button" class="btn">Load example</button>
+        <button id="try-match" type="button" class="btn">Try a matching pair</button>
+        <button id="try-broken" type="button" class="btn">Try a broken pair</button>
       </div>
       <div id="status" role="status" aria-live="polite" class="dim" style="font-size:14px;min-height:20px"></div>
     </div>
@@ -95,9 +104,8 @@
 
 <footer style="border-top:1px solid var(--border)">
   <div class="wrap" style="padding:28px 32px;display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;justify-content:space-between;font-size:14px">
-    <span class="dim">Forgeout · working name</span>
+    <span class="dim">Forgeout · Syketex Technologies</span>
     <button type="button" class="btn btn-small" data-report-problem>Report a problem</button>
-    <span class="dim">Built for X Layer TapeOut Accelerate</span>
   </div>
 </footer>
 

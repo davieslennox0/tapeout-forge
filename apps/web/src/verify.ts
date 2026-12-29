@@ -1,5 +1,5 @@
 import { verifyTexts, VerifyInputError } from './verify-lib.js';
-import { EXAMPLE_ORIGINAL, EXAMPLE_OPTIMIZED } from './examples/verify-example.js';
+import { XOR_ORIGINAL, XOR_MATCHING, XOR_BROKEN } from './examples/xor-pairs.js';
 import { installReportButtons, recordError } from './report.js';
 
 installReportButtons();
@@ -104,8 +104,21 @@ cancelBtn.addEventListener('click', () => {
   status.textContent = 'Cancelled.';
   out.innerHTML = '';
 });
-$('example').addEventListener('click', () => {
-  original.value = JSON.stringify(EXAMPLE_ORIGINAL, null, 2);
-  optimized.value = JSON.stringify(EXAMPLE_OPTIMIZED, null, 2);
-  status.textContent = 'Example loaded. Press Verify.';
-});
+function fillPair(a: unknown, b: unknown) {
+  original.value = JSON.stringify(a, null, 2);
+  optimized.value = JSON.stringify(b, null, 2);
+  status.textContent = '';
+  run();
+}
+$('try-match').addEventListener('click', () => fillPair(XOR_ORIGINAL, XOR_MATCHING));
+$('try-broken').addEventListener('click', () => fillPair(XOR_ORIGINAL, XOR_BROKEN));
+
+// nIn and nOut are only read for raw hex, so they are shown only when a box holds raw hex.
+const hexFields = $('hexfields');
+const looksLikeRawHex = (text: string) => /^\s*0x?[0-9a-fA-F]+\s*$/.test(text);
+function updateHexFields() {
+  hexFields.hidden = !(looksLikeRawHex(original.value) || looksLikeRawHex(optimized.value));
+}
+original.addEventListener('input', updateHexFields);
+optimized.addEventListener('input', updateHexFields);
+updateHexFields();

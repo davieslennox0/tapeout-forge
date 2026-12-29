@@ -3,10 +3,9 @@
 // Restyled per the approved design mockup; all real engine calls below are unchanged
 // from the pre-redesign version, only the DOM output is restructured.
 import {
-  parse as parseNetlist, serialize, exhaustiveTruthTable, fromRows, parseHex,
-  optimize, computeCost, checkEquivalence, type Netlist, type Objective,
+  serialize, exhaustiveTruthTable, computeCost, checkEquivalence, type Netlist, type Objective,
 } from '@forgeout/core';
-import { exprToRows } from './expr.js';
+import { parseTarget, optimizeTarget, type InputFormat } from './input.js';
 import gallery from './data/gallery.json';
 import { PRODUCT_NAME } from '../../../config/name.js';
 
@@ -42,34 +41,12 @@ function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function loadTarget(): { nIn: number; tt: bigint; before?: Netlist } {
-  const fmt = ($('fmt') as HTMLSelectElement).value;
-  const content = ($('input') as HTMLTextAreaElement).value.trim();
-  if (fmt === 'expr') {
-    const { vars, rows } = exprToRows(content);
-    if (vars.length === 0) throw new Error('no variables found in expression');
-    return { nIn: vars.length, tt: fromRows(rows) };
-  }
-  if (fmt === 'csv') {
-    const ninStr = ($('nin') as HTMLInputElement).value;
-    const rows = content.split(/\r?\n/).filter((l) => l.length > 0).map((l) => (l.trim() === '1' ? 1 : 0));
-    const nIn = ninStr ? Number(ninStr) : Math.log2(rows.length);
-    if (!Number.isInteger(nIn) || rows.length !== 1 << nIn) throw new Error(`csv has ${rows.length} rows; not a power of 2, or doesn't match nIn`);
-    return { nIn, tt: fromRows(rows) };
-  }
-  // hex (netlist or truth-table hex)
-  const nin = Number(($('nin') as HTMLInputElement).value);
-  const nout = Number(($('nout') as HTMLInputElement).value || '1');
-  if (!nin) throw new Error('nIn is required for hex input');
-  if (content.length > 0 && /^0x?[0-9a-fA-F]+$/.test(content) && content.replace(/^0x/i, '').length > (1 << nin) / 4) {
-    try {
-      const bytes = hexToBytes(content);
-      const before = parseNetlist(bytes, nin, nout);
-      const rows = exhaustiveTruthTable(before).map((r) => r[0]);
-      return { nIn: nin, tt: fromRows(rows), before };
-    } catch { /* fall through to truth-table hex */ }
-  }
-  return { nIn: nin, tt: parseHex(nin, content) };
+function loadTarget() {
+  const fmt = ($('fmt') as HTMLSelectElement).value as InputFormat;
+  const content = ($('input') as HTMLTextAreaElement).value;
+  const nin = ($('nin') as HTMLInputElement).value;
+  const nout = ($('nout') as HTMLInputElement).value;
+  return parseTarget(fmt, content, { nin: nin ? Number(nin) : undefined, nout: nout ? Number(nout) : undefined });
 }
 
 function fmtNum(n: number): string {
@@ -87,11 +64,14 @@ function resultRow(label: string, before: string | number, after: string | numbe
 $('run').addEventListener('click', () => {
   const out = $('out');
   try {
-    const { nIn, tt, before } = loadTarget();
+    const target = loadTarget();
+    const { nIn, before } = target;
+    const tt = target.tt ?? 0n;
     const objective = ($('obj') as HTMLSelectElement).value as Objective;
     const crefStr = ($('cref') as HTMLInputElement).value;
     const cref = crefStr ? Number(crefStr) : undefined;
-    const result = optimize(nIn, tt, objective, { cref });
+    const optimized = optimizeTarget(target, objective, cref);
+    const result = { netlist: optimized.netlist };
     const GAS = { gasFixed: 43783, gasPerGate: 1952 };
     const afterCost = computeCost(result.netlist, GAS);
 
@@ -124,6 +104,7 @@ $('run').addEventListener('click', () => {
     }
 
     out.innerHTML = `
+      ${optimized.note ? `<p class="muted" style="margin:0 0 12px;font-size:14px">${optimized.note}</p>` : ''}
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px">
         <span style="font-size:14px;color:${verified ? '#0D0F11' : '#E8EAEC'};background:${verified ? '#6FCF97' : '#b00020'};border-radius:6px;padding:4px 10px;font-weight:500">
           ${verified ? `Equivalent · ${verifyMethod}` : `NOT equivalent (${verifyMethod})`}
