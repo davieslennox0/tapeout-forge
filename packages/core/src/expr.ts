@@ -1,4 +1,4 @@
-import type { Netlist, NandGate } from "@forgeout/core";
+import type { Netlist, NandGate } from "./netlist.js";
 
 // Tiny boolean expression parser: variables are lowercase letters a,b,c,...
 // (alphabetical order = input index 0,1,2,...). Operators: & (AND), | (OR),
