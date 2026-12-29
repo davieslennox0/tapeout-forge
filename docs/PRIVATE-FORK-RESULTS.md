@@ -50,5 +50,5 @@ past its panel.
 
 ## DeWEB build
 
-`VITE_BASE=./`: 168 KB (ordinary build: 17 MB). No crs/, guess/ or circuits/ folder; no guess.html or private.html;
+`VITE_BASE=./`: 168 KB (ordinary build: 17 MB). No crs/ or circuits/ folder; no private.html;
 a notice links to forgeout.xyz.

@@ -22,14 +22,13 @@ const threadsStub = {
   },
 };
 
-// DeWEB build (VITE_BASE=./) leaves out Guess the circuit and the Private page, and the files only they use
-// (CRS, the guess puzzle, the circuit). Storing about 8 MB of CRS onchain would cost gas, so the DeWEB
+// DeWEB build (VITE_BASE=./) leaves out the Private page, and the files only it uses (CRS, the circuit). Storing about 8 MB of CRS onchain would cost gas, so the DeWEB
 // build links to forgeout.xyz for those pages instead. The ordinary build is unchanged.
 const DEWEB = process.env.VITE_BASE === "./";
-const DEWEB_LEFT_OUT_PAGES = ["guess", "private"];
-const DEWEB_LEFT_OUT_FILES = ["crs", "guess", "circuits"];
+const DEWEB_LEFT_OUT_PAGES = ["private"];
+const DEWEB_LEFT_OUT_FILES = ["crs", "circuits", "proofs"];
 const FORGEOUT_SITE = "https://forgeout.xyz";
-const DEWEB_NOTICE = `<aside class="deweb-notice" style="max-width:1040px;margin:24px auto;padding:16px 24px;border:1px solid #3A4149;border-radius:12px;font:15px/1.5 system-ui,sans-serif;color:#B7BEC4">Guess the circuit and the Private page are not in this onchain copy. They run on <a href="${FORGEOUT_SITE}" style="color:#E0904F">forgeout.xyz</a>.</aside>`;
+const DEWEB_NOTICE = `<aside class="deweb-notice" style="max-width:1040px;margin:24px auto;padding:16px 24px;border:1px solid #3A4149;border-radius:12px;font:15px/1.5 system-ui,sans-serif;color:#B7BEC4">The Private page is not in this onchain copy. They run on <a href="${FORGEOUT_SITE}" style="color:#E0904F">forgeout.xyz</a>.</aside>`;
 let outDir = "dist";
 const dewebExclusions = {
   name: "forgeout-deweb-exclusions",
@@ -38,7 +37,7 @@ const dewebExclusions = {
   },
   transformIndexHtml(html: string) {
     if (!DEWEB) return html;
-    const links = html.replace(/href="(guess|private)\.html"/g, (_m, page: string) => `href="${FORGEOUT_SITE}/${page}.html"`);
+    const links = html.replace(/href="(private)\.html"/g, (_m, page: string) => `href="${FORGEOUT_SITE}/${page}.html"`);
     return links.replace("</body>", `${DEWEB_NOTICE}</body>`);
   },
   closeBundle() {
@@ -70,7 +69,6 @@ export default defineConfig({
           main: "./index.html",
           benchmarks: "./benchmarks.html",
           verify: "./verify.html",
-          guess: "./guess.html",
           private: "./private.html",
         }).filter(([name]) => !(DEWEB && DEWEB_LEFT_OUT_PAGES.includes(name)))
           .map(([name, file]) => [name, fileURLToPath(new URL(file, import.meta.url))]),
