@@ -29,7 +29,7 @@ Prerequisites: Node 22, pnpm 9, `iverilog` (the silicon package's tests need it)
 
 ```
 pnpm install
-pnpm test                                   # vitest across packages (69 tests; some read X Layer, read-only; the fuzz test is CPU-heavy)
+pnpm test                                   # vitest across packages (85 tests; some read X Layer, read-only; the fuzz test is CPU-heavy)
 cd contracts && forge install foundry-rs/forge-std && forge test --fork-url https://rpc.xlayer.tech   # read-only fork, no key
 # run the CLI from the repo root (the package's bin is a TypeScript file, so use tsx):
 printf '(a&b)|(a&c)|(b&c)\n' > maj.expr
@@ -107,7 +107,7 @@ forge replay
 forge calldata netlist.hex --nin 4 --nout 1
 ```
 
-Exit codes: 0 on success; 1 on any error or a verification/equivalence failure. `verify-onchain`
+Exit codes: 0 on success; 1 on any error or a verification/equivalence failure. `forge verify` uses 2 for bad or unsupported input (unreadable or malformed files, more than 20 inputs, LATCH/REF gates). `verify-onchain`
 and `calldata` are both read-only/dry-run - nothing here ever sends a real transaction.
 
 ### `forge verify`
