@@ -45,7 +45,8 @@
     <nav aria-label="Primary" style="display:flex;flex-wrap:wrap;gap:8px 24px;font-size:15px">
       <a href="index.html#optimizer" style="color:var(--muted)">Optimizer</a>
       <a href="verify.html" style="color:var(--muted)">Verify</a>
-      <a href="guess.html" style="color:var(--muted)">Guess the circuit</a>
+      <a href="private.html" style="color:var(--muted)">Private (testnet)</a>
+      <a href="guess.html" style="color:var(--muted)">Guess the circuit (testnet)</a>
       <a href="benchmarks.html" style="color:var(--muted)">Benchmarks</a>
     </nav>
     <div style="display:flex;align-items:center;gap:12px">
@@ -54,7 +55,6 @@
     </div>
   </div>
 </header>
-
 <body>
 <main class="wrap" style="padding:40px 32px 24px;max-width:1040px">
   <div class="panel" role="note" style="border-color:#E0904F;margin-bottom:24px">
@@ -65,7 +65,6 @@
   <h1 class="display" style="font-size:clamp(30px,4.2vw,46px);margin:8px 0 14px">Commit to a circuit. Answer questions about it.</h1>
   <p class="muted" style="max-width:760px">Hide a netlist: only its commitment goes on chain. Anyone can ask about an input,
     and only you can answer, with a proof that the answer comes from the hidden netlist. Keep the secret file safe.</p>
-
   <section class="panel" id="sec-guide" style="margin-top:24px" aria-labelledby="guide-title">
     <h2 id="guide-title" style="font-size:20px;margin-bottom:8px">Try it all</h2>
     <ol style="margin:0;padding-left:22px;font-size:15px;line-height:1.7">
@@ -78,7 +77,6 @@
     <p class="muted" style="margin:12px 0 0;font-size:15px">One wallet can do all of this: it is the owner, the asker and the answerer. To ask as someone else, use a second wallet.
       After a page reload, the secret is gone from the page: load your secret file, or paste it, before you answer.</p>
   </section>
-
   <section class="panel" id="sec-nowallet" style="margin-top:20px" hidden aria-labelledby="nowallet-title">
     <h2 id="nowallet-title" style="font-size:20px;margin-bottom:8px">No wallet found</h2>
     <p id="nowallet-text" class="muted" style="font-size:15px"></p>
@@ -87,7 +85,6 @@
     </div>
     <p id="copy-link-out" aria-live="polite" style="margin-top:10px"></p>
   </section>
-
   <section class="panel" id="sec-hide" style="margin-top:20px" aria-labelledby="hide-title">
     <h2 id="hide-title" style="font-size:20px;margin-bottom:8px">1. Hide</h2>
     <p class="muted" style="font-size:15px">Paste a NAND-only netlist (hex or JSON) with up to 16 inputs, 8 outputs and 128 gates, or make a random example.
@@ -100,7 +97,6 @@
       <button type="button" class="btn" id="hide-example">Make a random example</button>
     </div>
     <p id="hide-out" aria-live="polite" style="margin-top:12px"></p>
-
     <div id="hide-save" hidden style="margin-top:16px;border-top:1px solid var(--border);padding-top:16px">
       <p><strong>Keep the secret.</strong> It is the only copy. Losing it means you cannot answer any more questions.
         Save it as a file, or copy it and store it somewhere safe. Downloads sometimes fail inside wallet browsers, so copying is there too.</p>
@@ -109,7 +105,6 @@
         <button type="button" class="btn" id="copy-secret">Copy secret</button>
       </div>
     </div>
-
     <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:16px;display:flex;flex-direction:column;gap:12px">
       <label style="display:block">Load secret file <input id="load-file" type="file" accept="application/json"></label>
       <label style="display:block">Or paste the secret
@@ -118,14 +113,12 @@
       <div><button type="button" class="btn" id="use-paste">Use pasted secret</button></div>
     </div>
   </section>
-
   <section class="panel" id="sec-wallet" style="margin-top:20px" aria-labelledby="wallet-title">
     <h2 id="wallet-title" style="font-size:20px;margin-bottom:8px">2. Register and ask</h2>
     <p class="muted" style="font-size:15px">Uses your wallet on X Layer testnet. Every transaction is simulated first.
       Get testnet OKB from the <a href="https://web3.okx.com/xlayer/faucet">faucet</a>.</p>
     <div style="margin-top:10px"><button type="button" class="btn" id="wallet-connect">Connect wallet</button> <span id="wallet-state" class="muted" aria-live="polite"></span></div>
     <p id="wallet-out" aria-live="polite" style="margin-top:8px"></p>
-
     <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:16px">
       <label style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--text)">
         <input id="saved-check" type="checkbox"> I saved it
@@ -140,7 +133,6 @@
       <button type="button" class="btn" id="reg-go" disabled>Register commitment</button>
     </div>
     <p id="reg-out" aria-live="polite" style="margin-top:12px"></p>
-
     <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:20px">
       <label style="flex:1 1 260px">Owner <input id="ask-owner" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
       <label style="flex:1 1 260px">Commitment <input id="ask-commit" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
@@ -150,7 +142,6 @@
     <p id="ask-out" aria-live="polite" style="margin-top:12px"></p>
     <div id="ask-id-box" style="margin-top:8px"></div>
   </section>
-
   <section class="panel" id="sec-answer" style="margin-top:20px" aria-labelledby="answer-title">
     <h2 id="answer-title" style="font-size:20px;margin-bottom:8px">3. Answer</h2>
     <p class="muted" style="font-size:15px">The proof is made in a separate worker and freed afterwards. Sending the answer makes it public, even if the transaction fails.</p>
@@ -161,14 +152,12 @@
     </div>
     <p id="ans-out" aria-live="polite" style="margin-top:12px"></p>
   </section>
-
   <section class="panel" id="sec-check" style="margin-top:20px" aria-labelledby="check-title">
     <h2 id="check-title" style="font-size:20px;margin-bottom:8px">4. Check</h2>
     <p class="muted" style="font-size:15px">Checks the last proof made on this page. The first check downloads the verifier and setup data (about 16 MB).</p>
     <button type="button" class="btn" id="check-go" disabled>Check the proof</button>
     <p id="check-out" aria-live="polite" style="margin-top:12px"></p>
   </section>
-
   <section class="panel" id="sec-lookup" style="margin-top:20px" aria-labelledby="lookup-title">
     <h2 id="lookup-title" style="font-size:20px;margin-bottom:8px">Look up a question</h2>
     <p class="muted" style="font-size:15px">Enter a question id to see its input, answer, deadline and status. No wallet is needed; the lookup reads the testnet directly.</p>
@@ -179,15 +168,12 @@
     <div id="look-out" aria-live="polite" style="margin-top:12px"></div>
   </section>
 </main>
-
-
 <footer style="border-top:1px solid var(--border)">
   <div class="wrap" style="padding:28px 32px;display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;justify-content:space-between;font-size:14px">
     <span class="dim">Forgeout · Syketex Technologies</span>
     <button type="button" class="btn btn-small" data-report-problem>Report a problem</button>
   </div>
 </footer>
-
 <script type="module" src="/src/private/page.ts"></script>
 </body>
 </html>

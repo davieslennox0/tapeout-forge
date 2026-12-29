@@ -34,7 +34,6 @@
   label{font-size:14px;color:var(--muted);display:block;margin-bottom:8px}
   table{width:100%;border-collapse:collapse}
   section{scroll-margin-top:24px}
-
   .switches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
   .switch{min-height:64px;border-radius:12px;border:1px solid var(--border3);background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;font-weight:500;cursor:pointer}
   .switch[aria-pressed=true]{background:var(--accent);color:#0D0F11;border-color:var(--accent);font-weight:600}
@@ -56,7 +55,8 @@
     <nav aria-label="Primary" style="display:flex;flex-wrap:wrap;gap:8px 24px;font-size:15px">
       <a href="index.html#optimizer" style="color:var(--muted)">Optimizer</a>
       <a href="verify.html" style="color:var(--muted)">Verify</a>
-      <a href="guess.html" aria-current="page" style="color:var(--text)">Guess the circuit</a>
+      <a href="guess.html" aria-current="page" style="color:var(--text)">Guess the circuit (testnet)</a>
+      <a href="private.html" style="color:var(--muted)">Private (testnet)</a>
       <a href="benchmarks.html" style="color:var(--muted)">Benchmarks</a>
     </nav>
     <div style="display:flex;align-items:center;gap:12px">
@@ -65,7 +65,6 @@
     </div>
   </div>
 </header>
-
 <main class="wrap" style="padding:48px 32px 24px;max-width:1040px">
   <p class="eyebrow" style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)">Guess the circuit</p>
   <h1 style="font-size:clamp(30px,4.2vw,46px);margin:8px 0 14px">A hidden 4-input circuit. Can you name its rule?</h1>
@@ -74,7 +73,6 @@
   <p class="notice" style="margin-top:18px"><strong style="color:var(--text)">For fun, not prizes.</strong> The answers are in this page's data,
     so anyone who looks can read them. Your question count is only a game score. For a real private circuit, see the
     <a href="private.html">Private page</a> (testnet, experimental).</p>
-
   <section class="panel" style="margin-top:24px" aria-labelledby="ask-title">
     <h2 id="ask-title" style="font-size:20px">1. Ask a question</h2>
     <p class="muted" style="font-size:15px;margin-top:6px">Press a switch to turn it on or off, then ask for the output for that setting.</p>
@@ -89,14 +87,12 @@
     <p style="margin-top:12px">Questions asked: <strong id="count">0</strong></p>
     <ol id="log" class="log" style="padding:0;margin:8px 0 0"></ol>
   </section>
-
   <section class="panel" style="margin-top:20px" aria-labelledby="guess-title">
     <h2 id="guess-title" style="font-size:20px">2. Guess the rule</h2>
     <p class="muted" style="font-size:15px;margin-top:6px">Tap the rule you think is hidden. A wrong guess counts as a question and rules that rule out.</p>
     <ul id="rules" class="rules"></ul>
     <p id="guess-out" aria-live="polite" style="margin-top:12px"></p>
   </section>
-
   <section id="won" class="panel" style="margin-top:20px" hidden aria-labelledby="won-title">
     <h2 id="won-title" style="font-size:22px">Solved in <span id="won-count"></span></h2>
     <p class="muted" style="margin-top:6px">Share your score, or try the Private page.</p>
@@ -106,7 +102,6 @@
     </div>
     <p id="share-out" aria-live="polite" style="margin-top:12px"></p>
   </section>
-
   <section class="panel" style="margin-top:20px" aria-labelledby="advanced-title">
     <h2 id="advanced-title" style="font-size:20px">Advanced</h2>
     <details style="margin-top:12px">
@@ -119,14 +114,12 @@
     </details>
   </section>
 </main>
-
 <footer style="border-top:1px solid var(--border)">
   <div class="wrap" style="padding:28px 32px;display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;justify-content:space-between;font-size:14px">
     <span class="dim">Forgeout · Syketex Technologies</span>
     <button type="button" class="btn btn-small" data-report-problem>Report a problem</button>
   </div>
 </footer>
-
 <script type="module" src="/src/guess.ts"></script>
 </body>
 </html>
