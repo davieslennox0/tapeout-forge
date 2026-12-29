@@ -8,3 +8,4 @@ export * from './chain.js';
 export * from './secret.js';
 export * from './prove-inputs.js';
 export * from './commitment.js';
+export * from './rules.js';

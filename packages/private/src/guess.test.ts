@@ -5,9 +5,10 @@ import { type Netlist } from '@forgeout/core';
 import { checkGuess } from './guess.js';
 import { checkPrivateLimits, PrivateLimitError } from './limits.js';
 
+// A separate dummy puzzle (test/fixtures/dummy-puzzle.json): its answers come from rule R3, not from a real puzzle.
 const answers: { x: number; y: number }[] = JSON.parse(
-  readFileSync(fileURLToPath(new URL('../test/fixtures/guess-answers.json', import.meta.url)), 'utf8'),
-);
+  readFileSync(fileURLToPath(new URL('../test/fixtures/dummy-puzzle.json', import.meta.url)), 'utf8'),
+).answers;
 
 /**
  * Builds a NAND-only netlist that computes exactly the given 4-input table, as a sum of minterms.
@@ -45,7 +46,7 @@ function netlistFromTable(table: number[]): Netlist {
 const TABLE = Array.from({ length: 16 }, (_, x) => answers.find((a) => a.x === x)!.y);
 
 describe('guess the circuit: checking a guess against the public answers', () => {
-  it('accepts a guess with the same function as the hidden circuit', () => {
+  it('accepts a guess with the same function as the hidden circuit (the dummy puzzle, rule R3)', () => {
     expect(checkGuess(netlistFromTable(TABLE), answers)).toEqual({ ok: true });
   });
 
