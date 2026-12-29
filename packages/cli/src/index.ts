@@ -450,6 +450,9 @@ const USAGE =
   "forgeout - TapeOut circuit compiler/optimizer/replay/dry-run/silicon-export CLI\n\n" +
   "usage:\n" +
   "  forgeout optimize <file> --format hex|csv|expr|netlist [--nin N] [--nout N] --objective area|depth|balanced [--cref N] [--count-buffers] [--out path]\n" +
+  "      optimize is single-output only (multi-output netlists are refused with exit 1);\n" +
+  "      results are not guaranteed minimal above 3 inputs; 18+ inputs can take several minutes;\n" +
+  "      near 20 inputs it can take many minutes (exact checking is 2^n rows)\n" +
   "  forgeout verify-onchain --processor <addr> --id <n> --inputs <hex> [--netlist-hex <file> --nin N --nout N]\n" +
   "  forgeout verify --original <file> --optimized <file> [--nin N --nout M]\n" +
   "      (checks two netlists compute the same function, up to 20 inputs, combinational NAND-only;\n" +
@@ -518,7 +521,16 @@ async function main() {
     process.exit(argv.length === 0 ? 0 : 1);
   }
   const args = parseArgs(argv);
+  // Checked before anything is loaded or printed, so a refused run writes no output at all.
+  if (args.nout !== undefined && args.nout > 1) {
+    throw new Error("optimize supports one output for now; `forgeout verify` supports several");
+  }
   const { nIn, tt, before, reference } = loadTarget(args);
+  if (before && before.nOut > 1) {
+    throw new Error("optimize supports one output for now; `forgeout verify` supports several");
+  }
+  // Exhaustive checking is 2^nIn rows: 18+ inputs take minutes, so say so before the work starts.
+  if (nIn >= 18) console.error("this can take several minutes");
 
   if (before) report("before", before, args.gasFixed, args.gasPerGate);
 

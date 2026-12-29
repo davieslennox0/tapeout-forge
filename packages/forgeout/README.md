@@ -32,6 +32,14 @@ forgeout optimize circuit.expr --format expr --objective area --out optimized.he
 Writes the optimized netlist as hex text and prints its gate count, depth, gas estimate and
 the exhaustive truth-table check result.
 
+Limits:
+
+- `optimize` handles one output only. A netlist with more than one output is refused with exit 1,
+  before any output is printed or written. (`verify` handles several outputs.)
+- Results are not guaranteed minimal above 3 inputs.
+- 18 or more inputs print "this can take several minutes" to stderr before the work starts. Near
+  20 inputs it can take many minutes, because the check enumerates every input row.
+
 ### verify
 
 Proves that two netlists compute the same function for every input. Exit codes: `0` PASS,
