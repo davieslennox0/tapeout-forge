@@ -31,3 +31,13 @@ describe('the eight rules', () => {
     expect(ruleForTable(new Array(16).fill(1))).toBeNull();
   });
 });
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+describe('the rules file the generator reads is current', () => {
+  it('artifacts/rules.json matches RULES (regenerate with tools/export-rules.ts)', () => {
+    const json = JSON.parse(readFileSync(fileURLToPath(new URL('../artifacts/rules.json', import.meta.url)), 'utf8'));
+    expect(json).toEqual(RULES.map((r) => ({ id: r.id, table: r.table })));
+  });
+});

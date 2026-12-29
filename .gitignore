@@ -15,3 +15,6 @@ contracts/private-tap/out/
 contracts/private-tap/cache/
 circuits/*/target/
 circuits/target/
+
+# packages/private ships the circuit artifacts the page needs (the global ignore has a generic artifacts/ rule)
+!packages/private/artifacts/
