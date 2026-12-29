@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@forgeout/core": "workspace:*",
-    "js-sha3": "^0.13.0"
+    "js-sha3": "^0.13.0",
+    "@noir-lang/noir_js": "1.0.0"
   }
 }
