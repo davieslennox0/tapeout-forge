@@ -9,7 +9,7 @@ import {
   type SecretNetlist, type Eip1193Provider, type WalletTxHash,
 } from '@forgeout/private';
 import { PRIVATE_TAP_ADDRESS, PRIVATE_CHAIN } from '../config.js';
-import { checkFunds, describeFailure, isCancelled, isInsufficientFunds, NoFundsError, reportOf, rpcReader, StepError, stepError } from '@forgeout/private';
+import { checkFunds, describeFailure, isCancelled, isInsufficientFunds, NoFundsError, reportOf, rpcReader, StepError, stepError, waitForOnchainMatch, headBlock, type Expectation, type SendOutcome } from '@forgeout/private';
 import { readNetlist } from '../verify-lib.js';
 import { installReportButtons, recordError, recordWalletTxHash } from '../report.js';
 import { proveInWorker, verifyInWorker, ProveError, type ProofResult } from './prover-client.js';
@@ -162,6 +162,7 @@ async function sendChecked(
   data: string,
   label: string,
   out: string,
+  expect: (from: string) => Expectation,
   block: 'latest' | 'pending' = 'latest',
 ): Promise<{ hash: WalletTxHash; ok: boolean }> {
   const from = await ensureAccount();
@@ -172,14 +173,30 @@ async function sendChecked(
     if (e instanceof NoFundsError) throw e;
     throw stepError('balance', e, 'node');
   }
+  // The block before sending, so the chain search only looks at blocks after it. If the read fails the send still goes ahead.
+  const startBlock = await headBlock(reader).catch(() => null);
   say(out, `${label}: waiting for your wallet…`);
-  let hash: WalletTxHash;
+  let outcome: SendOutcome;
   try {
-    hash = await sendTransaction(provider(), { from, to, data, chainId: PRIVATE_CHAIN.chainIdHex });
+    outcome = await sendTransaction(provider(), { from, to, data, chainId: PRIVATE_CHAIN.chainIdHex });
   } catch (e) {
     // The wallet's own "insufficient balance" wording gets the same message as the balance check.
     if (isInsufficientFunds(describeFailure(e))) throw new NoFundsError(from, 0n, 0n);
     throw stepError(isCancelled(describeFailure(e)) ? 'approval' : 'sending', e, 'wallet');
+  }
+  let hash: WalletTxHash;
+  if (outcome.hash !== null) {
+    hash = outcome.hash;
+  } else {
+    // The wallet gave no usable hash. It may still have sent: look on chain for this action's event.
+    recordError(`no usable hash from the wallet; return shape: ${outcome.shape}`);
+    say(out, `${label}: Checking whether it went through…`);
+    const from0 = startBlock ?? (await headBlock(reader).catch(() => 0n)) - 300n;
+    const found = await waitForOnchainMatch(reader, PRIVATE_TAP_ADDRESS, expect(from), from0 < 0n ? 0n : from0);
+    if (!found) {
+      throw new PlainError(`We couldn't confirm it. Check your wallet's activity before trying again. (The wallet returned: ${outcome.shape}.)`);
+    }
+    hash = found;
   }
   recordWalletTxHash(hash);
   $(out).innerHTML = `${label}: sent. ${link(hash)}. Waiting for confirmation…`;
@@ -326,7 +343,7 @@ async function register(): Promise<void> {
   if (asker !== ZERO && !/^0x[0-9a-fA-F]{40}$/.test(asker)) throw new PlainError('The allowed asker must be an address, or blank.');
   const window = Number(($('reg-window') as HTMLSelectElement).value);
   const data = encodeRegister(secret.commit, secret.secret.nIn, secret.secret.nOut, asker, window);
-  await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Register', 'reg-out');
+  await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Register', 'reg-out', (owner) => ({ kind: 'register', owner, commit: secret!.commit }));
 }
 
 /** Shows the new question id, full, with a copy button, and fills the answer field. */
@@ -354,7 +371,7 @@ async function ask(): Promise<void> {
   const idHex = await simulate(reader, from, PRIVATE_TAP_ADDRESS, data, 'pending');
   const id = BigInt(idHex);
   showQuestionId(id);
-  await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Ask', 'ask-out', 'pending');
+  await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Ask', 'ask-out', (asker) => ({ kind: 'ask', asker, commit: BigInt(commitText) }), 'pending');
   showQuestionId(id);
 }
 
@@ -401,7 +418,8 @@ async function sendAnswer(): Promise<void> {
   if (!lastProof) throw new PlainError('Make the proof first.');
   if (!window.confirm(`Sending makes the answer (${lastProof.y}) public, even if the transaction fails. Send it?`)) return;
   const data = encodeSubmit(lastProof.id, lastProof.y, lastProof.proof);
-  await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Answer', 'ans-out');
+  const answeredId = lastProof.id;
+  await sendChecked(PRIVATE_TAP_ADDRESS, data, 'Answer', 'ans-out', () => ({ kind: 'answer', id: answeredId }));
 }
 
 // ---------- check ----------

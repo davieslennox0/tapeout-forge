@@ -10,30 +10,26 @@ function provider(result: unknown): Eip1193Provider {
 
 describe('sendTransaction: the only source of a WalletTxHash', () => {
   it('returns the hash the wallet sends back', async () => {
-    expect(await sendTransaction(provider(HASH), TX)).toBe(HASH);
+    expect(await sendTransaction(provider(HASH), TX)).toEqual({ hash: HASH });
   });
 
   it.each([
     ['too short', '0x' + 'ab'.repeat(31)],
     ['too long', '0x' + 'ab'.repeat(33)],
-    ['no 0x prefix', 'ab'.repeat(32)],
     ['non-hex', '0x' + 'zz'.repeat(32)],
     ['an error string', 'execution reverted: 0x00000002000003'],
     ['null', null],
-    ['an object', { hash: HASH }],
-  ])('throws when the wallet returns %s', async (_name, result) => {
-    if (typeof result === 'string' && result === '0x' + '5e'.repeat(32)) {
-      // Well-formed hashes pass the format check. This is why callers must go through sendTransaction
-      // and the type system keeps everything else out (see types.test.ts).
-      expect(await sendTransaction(provider(result), TX)).toBe(result);
-      return;
-    }
-    await expect(sendTransaction(provider(result), TX)).rejects.toThrow('did not return a transaction hash');
+    ['undefined', undefined],
+    ['an unrelated object', { ok: true }],
+  ])('a return of %s is not a hash: it comes back as a shape, not an error', async (_name, result) => {
+    const out = await sendTransaction(provider(result), TX);
+    expect(out.hash).toBeNull();
+    expect('shape' in out && typeof out.shape).toBe('string');
   });
 
   it('a well-formed 64-hex value is accepted: the format alone cannot tell a salt from a hash, so callers must only pass wallet results', async () => {
     const salt = '0x' + '5e'.repeat(32);
-    expect(await sendTransaction(provider(salt), TX)).toBe(salt);
+    expect(await sendTransaction(provider(salt), TX)).toEqual({ hash: salt });
   });
 
   it('asks the wallet for eth_sendTransaction with the given request', async () => {
