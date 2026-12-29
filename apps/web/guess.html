@@ -34,8 +34,19 @@
   label{font-size:14px;color:var(--muted);display:block;margin-bottom:8px}
   table{width:100%;border-collapse:collapse}
   section{scroll-margin-top:24px}
+
+  .switches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+  .switch{min-height:64px;border-radius:12px;border:1px solid var(--border3);background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;font-weight:500;cursor:pointer}
+  .switch[aria-pressed=true]{background:var(--accent);color:#0D0F11;border-color:var(--accent);font-weight:600}
+  .rules{display:grid;gap:10px;list-style:none;padding:0;margin:14px 0 0}
+  .rule{width:100%;text-align:left;min-height:48px;padding:12px 16px;border-radius:10px;border:1px solid var(--border3);background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;cursor:pointer}
+  .rule[aria-disabled=true]{opacity:.45;text-decoration:line-through;cursor:default}
+  .notice{border:1px solid var(--border3);border-radius:12px;padding:14px 18px;background:var(--panel2);color:var(--muted);font-size:15px}
+  .log li{padding:10px 0;border-bottom:1px solid var(--border);list-style:none}
+  @media (max-width:520px){ .wrap{padding:0 16px} .panel{padding:20px} }
 </style>
 </head>
+<body>
 <header style="border-bottom:1px solid var(--border)">
   <div class="wrap" style="padding:18px 32px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 32px">
     <a href="index.html" style="display:flex;align-items:center;gap:12px;color:var(--text)">
@@ -57,25 +68,55 @@
 
 <main class="wrap" style="padding:48px 32px 24px;max-width:1040px">
   <p class="eyebrow" style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)">Guess the circuit</p>
-  <h1 class="display" style="font-size:clamp(30px,4.2vw,46px);margin:8px 0 14px">A hidden 4-input circuit. Can you name it?</h1>
-  <p class="muted" style="max-width:720px;font-size:16px">Below are the answers for all 16 inputs. Each answer comes with a
-    zero-knowledge proof made in advance, so this page does not run the prover and needs no wallet. The proofs commit to one
-    netlist (commitment <span class="mono" id="commit">…</span>). Nobody can read the netlist from them.</p>
+  <h1 style="font-size:clamp(30px,4.2vw,46px);margin:8px 0 14px">A hidden 4-input circuit. Can you name its rule?</h1>
+  <p class="muted" style="max-width:720px">One of eight plain-English rules is hidden in this circuit. Set the four switches and ask for the output.
+    Each question reveals one answer. Then tap the rule you think it is. A wrong guess counts as a question too.</p>
+  <p class="notice" style="margin-top:18px"><strong style="color:var(--text)">For fun, not prizes.</strong> The answers are in this page's data,
+    so anyone who looks can read them. Your question count is only a game score. For a real private circuit, see the
+    <a href="private.html">Private page</a> (testnet, experimental).</p>
 
-  <section class="panel" style="margin-top:28px">
-    <h2 style="font-size:20px;margin-bottom:12px">The answers</h2>
-    <div id="answers" class="muted">Loading the answers…</div>
-    <p class="muted" style="font-size:14px;margin-top:12px">Checking a proof is optional. It downloads the verifier and setup data
-      (about 16 MB) the first time; the page tells you the size before it starts.</p>
+  <section class="panel" style="margin-top:24px" aria-labelledby="ask-title">
+    <h2 id="ask-title" style="font-size:20px">1. Ask a question</h2>
+    <p class="muted" style="font-size:15px;margin-top:6px">Press a switch to turn it on or off, then ask for the output for that setting.</p>
+    <div class="switches" role="group" aria-label="Switches 1 to 4">
+      <button type="button" class="switch" data-switch="0" aria-pressed="false">1<br><span class="mono" style="font-size:13px">off</span></button>
+      <button type="button" class="switch" data-switch="1" aria-pressed="false">2<br><span class="mono" style="font-size:13px">off</span></button>
+      <button type="button" class="switch" data-switch="2" aria-pressed="false">3<br><span class="mono" style="font-size:13px">off</span></button>
+      <button type="button" class="switch" data-switch="3" aria-pressed="false">4<br><span class="mono" style="font-size:13px">off</span></button>
+    </div>
+    <button type="button" id="ask" class="btn btn-primary">Ask: what is the output?</button>
+    <p id="ask-out" aria-live="polite" style="margin-top:12px"></p>
+    <p style="margin-top:12px">Questions asked: <strong id="count">0</strong></p>
+    <ol id="log" class="log" style="padding:0;margin:8px 0 0"></ol>
   </section>
 
-  <section class="panel" style="margin-top:20px">
-    <h2 style="font-size:20px;margin-bottom:8px">Try a guess</h2>
-    <p class="muted" style="font-size:15px">Paste a NAND-only netlist with 4 inputs and 1 output (hex or JSON), and it is compared with all 16 answers.
-      It is not sent anywhere.</p>
-    <textarea id="guess-text" rows="5" class="mono" style="width:100%;margin-top:10px" aria-label="Your guess netlist"></textarea>
-    <div style="margin-top:10px"><button type="button" id="guess-go" class="btn">Check my guess</button></div>
+  <section class="panel" style="margin-top:20px" aria-labelledby="guess-title">
+    <h2 id="guess-title" style="font-size:20px">2. Guess the rule</h2>
+    <p class="muted" style="font-size:15px;margin-top:6px">Tap the rule you think is hidden. A wrong guess counts as a question and rules that rule out.</p>
+    <ul id="rules" class="rules"></ul>
     <p id="guess-out" aria-live="polite" style="margin-top:12px"></p>
+  </section>
+
+  <section id="won" class="panel" style="margin-top:20px" hidden aria-labelledby="won-title">
+    <h2 id="won-title" style="font-size:22px">Solved in <span id="won-count"></span></h2>
+    <p class="muted" style="margin-top:6px">Share your score, or try the Private page.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:14px">
+      <button type="button" id="share" class="btn btn-primary">Share result</button>
+      <a class="btn" href="private.html">Go to the Private page</a>
+    </div>
+    <p id="share-out" aria-live="polite" style="margin-top:12px"></p>
+  </section>
+
+  <section class="panel" style="margin-top:20px" aria-labelledby="advanced-title">
+    <h2 id="advanced-title" style="font-size:20px">Advanced</h2>
+    <details style="margin-top:12px">
+      <summary style="cursor:pointer;color:var(--accent)">Paste a netlist to compare it with all 16 answers</summary>
+      <p class="muted" style="font-size:15px;margin-top:10px">Paste a NAND-only netlist with 4 inputs and 1 output (hex or JSON).
+        It is compared in this page only and not sent anywhere.</p>
+      <textarea id="guess-text" rows="5" class="mono" style="width:100%;margin-top:10px" aria-label="Your guess netlist"></textarea>
+      <div style="margin-top:10px"><button type="button" id="netlist-go" class="btn">Compare my netlist</button></div>
+      <p id="netlist-out" aria-live="polite" style="margin-top:12px"></p>
+    </details>
   </section>
 </main>
 

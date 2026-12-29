@@ -9,3 +9,4 @@ export * from './secret.js';
 export * from './prove-inputs.js';
 export * from './commitment.js';
 export * from './rules.js';
+export * from './guess-game.js';
