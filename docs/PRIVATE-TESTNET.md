@@ -65,23 +65,9 @@ Times are block timestamps (UTC), not how long the person spent on the phone.
 - Run 1 circuit: 3 inputs, 2 outputs. Run 2 circuit: 3 inputs, 2 outputs.
 - The tester's address has sent exactly these six transactions (nonce 6 on the read at the time of the lookup).
 
-### Network details for a wallet
-
-| Field | Value |
-|---|---|
-| Network name | X Layer Testnet |
-| RPC URL (use this in Zerion) | `https://forgeout.xyz/rpc` |
-| Chain ID | 1952 |
-| Currency symbol | OKB |
-| Block explorer | https://www.okx.com/web3/explorer/xlayer-test |
-
-`https://forgeout.xyz/rpc` forwards to the X Layer testnet RPC, `https://testrpc.xlayer.tech/terigon`. It is testnet only,
-needs no key, and forwards every JSON-RPC method. `scripts/check-rpc-proxy.sh` checks it (read-only).
-
 ### Setup help for testers
 
-- **Zerion (recommended, tested):** both runs above. Use the in-app browser with a VPN on. Add the testnet with the RPC in
-  the table below.
+- **Zerion (recommended, tested):** both runs above. Use the in-app browser with a VPN on.
 - **MetaMask:** not tested.
 - **OKX Wallet (mobile): not working in our test.** That test was run without a VPN. Confirm was tapped on the approval
   screen in OKX Wallet's built-in browser, but no transaction from that address reached the chain. Use Zerion until OKX
