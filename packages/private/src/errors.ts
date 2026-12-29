@@ -9,6 +9,15 @@ export class PlainError extends Error {
   }
 }
 
+/** The only text shown when the testnet cannot be reached. Nothing is added to it. */
+export const NETWORK_MESSAGE = "Can’t reach X Layer testnet from your network. Try another network or a VPN.";
+
+/** True when the RPC could not be reached at all (every URL failed), not when the chain answered with an error. */
+export function isNetworkFailure(err: unknown): boolean {
+  if (err instanceof StepError) return err.network;
+  return (err as { network?: unknown })?.network === true;
+}
+
 export type Step = 'network' | 'reading' | 'balance' | 'simulation' | 'approval' | 'sending' | 'confirming';
 
 export const STEP_NAME: Record<Step, string> = {
@@ -143,15 +152,18 @@ export function reportOf(err: unknown): string {
 /** An error for one step. Its message names the step; `reportText` is kept for the problem report. */
 export class StepError extends PlainError {
   readonly reportText: string;
+  readonly network: boolean;
   constructor(
     readonly step: Step,
     message: string,
     readonly original: unknown,
     reportText: string,
+    network = false,
   ) {
     super(message);
     this.name = 'StepError';
     this.reportText = reportText;
+    this.network = network;
   }
 }
 
@@ -164,6 +176,7 @@ export function stepError(step: Step, err: unknown, source: 'wallet' | 'node'): 
   const f = describeFailure(err);
   const raw = String((err as { message?: string })?.message ?? err ?? '');
   const report = `step=${step} source=${source} code=${f.code ?? 'none'} message=${f.message ?? 'none'}`;
+  if (isNetworkFailure(err)) return new StepError(step, NETWORK_MESSAGE, err, `step=${step} network=unreachable`, true);
   if (isCancelled(f)) {
     return new StepError(step, 'You cancelled this in your wallet. Nothing was sent.', err, report);
   }
@@ -175,6 +188,7 @@ export function stepError(step: Step, err: unknown, source: 'wallet' | 'node'): 
 /** One plain sentence for any error. Used where no step is known. */
 export function plainError(err: unknown): string {
   if (err instanceof PlainError) return err.message;
+  if (isNetworkFailure(err)) return NETWORK_MESSAGE;
   const f = describeFailure(err);
   if (isCancelled(f)) return 'You cancelled this in your wallet. Nothing was sent.';
   const raw = String((err as { message?: string })?.message ?? err ?? '');

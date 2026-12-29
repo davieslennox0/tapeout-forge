@@ -14,3 +14,4 @@ export * from './errors.js';
 export * from './rpc.js';
 export * from './funds.js';
 export * from './recovery.js';
+export * from './examples.js';
