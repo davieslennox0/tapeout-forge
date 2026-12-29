@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@forgeout/core": "workspace:*"
+    "@forgeout/core": "workspace:*",
+    "js-sha3": "^0.13.0"
   }
 }
