@@ -96,3 +96,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: npm pack, install the tarball in a temp folder, run the CLI
         run: bash packages/forgeout/scripts/smoke.sh
+
+  # PrivateTap's Foundry tests, offline (chain id set in the tests, no fork). Pinned to the forge version the
+  # fixtures were made with (1.11.0), so the proofs and the gas figures match.
+  private-tap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - run: forge install foundry-rs/forge-std
+        working-directory: contracts/private-tap
+      - run: forge test
+        working-directory: contracts/private-tap
