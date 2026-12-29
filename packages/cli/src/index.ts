@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import {
   parse as parseNetlist,
   serialize,
+  evalCombinational,
   exhaustiveTruthTable,
   fromRows,
   parseHex,
@@ -297,11 +298,143 @@ function runExportSilicon(argv: string[]) {
   console.log(`written to ${outDir}/ (src/, info.yaml, README.md) - nothing was pushed or submitted anywhere.`);
 }
 
+// --- forge verify: checks that two netlists compute the same function for every input, with the
+// existing checkEquivalence() from @forgeout/core (exhaustive, for up to 20 inputs). Combinational
+// NAND-only netlists only. Exit 0 = PASS, 1 = FAIL (outputs differ, or nIn/nOut differ),
+// 2 = bad arguments, unreadable or malformed input, or a netlist that is not supported.
+// Reads files only; no network. ---
+class UsageError extends Error {}
+const VERIFY_MAX_INPUTS = 20;
+
+/** Reads one netlist: a JSON record ({ netlistHex, nIn, nOut }), or the hex text `forge optimize --out`
+ *  writes (then --nin and --nout are required). */
+function readVerifyNetlist(path: string, nin: number | undefined, nout: number | undefined): Netlist {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (e) {
+    throw new UsageError(`cannot read ${path}: ${(e as Error).message}`);
+  }
+  const trimmed = text.trim();
+  let hex: string;
+  let nIn: unknown;
+  let nOut: unknown;
+  if (trimmed.startsWith("{")) {
+    let rec: any;
+    try {
+      rec = JSON.parse(trimmed);
+    } catch {
+      throw new UsageError(`${path} is not valid JSON`);
+    }
+    if (typeof rec.netlistHex !== "string") throw new UsageError(`${path}: netlistHex must be a string`);
+    hex = rec.netlistHex;
+    nIn = rec.nIn;
+    nOut = rec.nOut;
+  } else {
+    if (nin === undefined || nout === undefined) {
+      throw new UsageError(`${path}: a hex netlist needs --nin and --nout`);
+    }
+    hex = trimmed;
+    nIn = nin;
+    nOut = nout;
+  }
+  const digits = hex.replace(/^0x/i, "");
+  if (!/^[0-9a-fA-F]*$/.test(digits) || digits.length % 2 !== 0) {
+    throw new UsageError(`${path}: netlist is not an even-length hex string`);
+  }
+  if (!Number.isInteger(nIn) || (nIn as number) < 0) throw new UsageError(`${path}: nIn must be a non-negative integer`);
+  if (!Number.isInteger(nOut) || (nOut as number) < 1) throw new UsageError(`${path}: nOut must be a positive integer`);
+  try {
+    return parseNetlist(Uint8Array.from(Buffer.from(digits, "hex")), nIn as number, nOut as number);
+  } catch (e) {
+    throw new UsageError(`${path}: ${(e as Error).message}`);
+  }
+}
+
+function runVerify(argv: string[]) {
+  let original: string | undefined;
+  let optimized: string | undefined;
+  let nin: number | undefined;
+  let nout: number | undefined;
+  const rest = argv.slice(1);
+  try {
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i];
+      const next = () => {
+        const v = rest[++i];
+        if (v === undefined) throw new UsageError(`forge verify: ${a} needs a value`);
+        return v;
+      };
+      if (a === "--original") original = next();
+      else if (a === "--optimized") optimized = next();
+      else if (a === "--nin") nin = Number(next());
+      else if (a === "--nout") nout = Number(next());
+      else throw new UsageError(`forge verify: unknown flag ${a}`);
+    }
+    if (!original || !optimized) throw new UsageError("forge verify: --original and --optimized are required");
+    const orig = readVerifyNetlist(original, nin, nout);
+    const opt = readVerifyNetlist(optimized, nin, nout);
+
+    // unsupported netlists are never PASS, and never reach checkEquivalence's SAT branch
+    for (const [label, nl] of [["original", orig], ["optimized", opt]] as const) {
+      const bad = nl.gates.find((g) => g.kind !== "NAND");
+      if (bad) {
+        throw new UsageError(
+          `not supported: the ${label} netlist has ${bad.kind} gates; forge verify covers combinational NAND-only netlists`
+        );
+      }
+      if (nl.nIn > VERIFY_MAX_INPUTS) {
+        throw new UsageError(
+          `not supported: the ${label} netlist has ${nl.nIn} inputs; forge verify covers up to ${VERIFY_MAX_INPUTS}`
+        );
+      }
+    }
+
+    if (orig.nIn !== opt.nIn || orig.nOut !== opt.nOut) {
+      console.log(
+        `FAIL: shape mismatch: original nIn=${orig.nIn} nOut=${orig.nOut}, optimized nIn=${opt.nIn} nOut=${opt.nOut}`
+      );
+      process.exitCode = 1;
+      return;
+    }
+
+    let result;
+    try {
+      result = checkEquivalence(orig, opt);
+    } catch (e) {
+      throw new UsageError(`could not check equivalence: ${(e as Error).message}`);
+    }
+    if (result.equivalent) {
+      console.log(
+        `PASS: the two netlists compute the same function for every input (method=${result.method}, nIn=${orig.nIn}, nOut=${orig.nOut})`
+      );
+      process.exitCode = 0;
+    } else {
+      const bits = result.counterexample ?? [];
+      console.log(`FAIL: outputs differ (method=${result.method}) on input bits (input 0 first): ${bits.join(",")}`);
+      console.log(`  original outputs:  [${evalCombinational(orig, bits).join(",")}]`);
+      console.log(`  optimized outputs: [${evalCombinational(opt, bits).join(",")}]`);
+      process.exitCode = 1;
+    }
+  } catch (e) {
+    if (e instanceof UsageError) {
+      console.error(e.message);
+      process.exitCode = 2;
+      return;
+    }
+    throw e;
+  }
+}
+
 const USAGE =
   "forge - TapeOut circuit compiler/optimizer/replay/dry-run/silicon-export CLI\n\n" +
   "usage:\n" +
   "  forge optimize <file> --format hex|csv|expr|netlist [--nin N] [--nout N] --objective area|depth|balanced [--cref N] [--count-buffers] [--out path]\n" +
   "  forge verify-onchain --processor <addr> --id <n> --inputs <hex> [--netlist-hex <file> --nin N --nout N]\n" +
+  "  forge verify --original <file> --optimized <file> [--nin N --nout M]\n" +
+  "      (checks two netlists compute the same function, up to 20 inputs, combinational NAND-only;\n" +
+  "       JSON {netlistHex,nIn,nOut} or hex text from forge optimize --out; --nin/--nout for hex files;\n" +
+  "       exit 0 = PASS, 1 = FAIL, 2 = bad input or not supported)\n" +
   "  forge replay\n" +
   "  forge calldata <file-or-hex> --nin N --nout M   (dry-run only - never sends a transaction)\n" +
   "  forge export-silicon <task-id|netlist-hex-file> [--nin N --nout M] [--slug name] [--out dir]\n" +
@@ -321,6 +454,10 @@ async function main() {
   const argv = process.argv.slice(2);
   if (argv[0] === "verify-onchain") {
     await runVerifyOnchain(argv);
+    return;
+  }
+  if (argv[0] === "verify") {
+    runVerify(argv);
     return;
   }
   if (argv[0] === "replay") {
