@@ -46,3 +46,15 @@ export function gateWords(s: SecretNetlist): string[] {
   while (words.length < MAX_GATES) words.push('0');
   return words;
 }
+
+/** A random valid netlist for trying the page out. Not for anything that matters. */
+export function randomNetlist(nIn: number, nOut: number, gates: number, random: (n: number) => number = (n) => Math.floor(Math.random() * n)): SecretNetlist {
+  const list: [number, number][] = [];
+  for (let i = 0; i < gates; i++) {
+    const limit = 2 + nIn + i;
+    list.push([random(limit), random(limit)]);
+  }
+  const s = { nIn, nOut, gates: list };
+  checkSecretShape(s);
+  return s;
+}
