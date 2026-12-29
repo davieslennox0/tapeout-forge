@@ -32,14 +32,31 @@ const say = (id: string, text: string): void => {
   $(id).textContent = text;
 };
 const notDeployed = () => PRIVATE_TAP_ADDRESS === '';
-const isMobile = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+/** Green "Verified" or red "Rejected" above a result. Grey when the check could not run. */
+function badge(id: string, kind: 'verified' | 'rejected' | 'not-run' | null): void {
+  const el = $(id);
+  if (!kind) {
+    el.hidden = true;
+    return;
+  }
+  const looks = {
+    verified: { text: 'Verified', bg: '#E6F4EA', fg: '#137333', border: '#34A853' },
+    rejected: { text: 'Rejected', bg: '#FCE8E6', fg: '#A50E0E', border: '#D93025' },
+    'not-run': { text: 'Not run', bg: '#2A2F36', fg: '#B7BEC4', border: '#3A4149' },
+  }[kind];
+  el.hidden = false;
+  el.textContent = looks.text;
+  el.style.cssText = `display:inline-block;margin-top:12px;padding:4px 12px;border-radius:999px;font-weight:600;font-size:14px;background:${looks.bg};color:${looks.fg};border:1px solid ${looks.border}`;
+}
+
+/** The two ways to reach a wallet, always both: phones and computers. */
+const NO_WALLET_PHONE = "On a phone: open this page in your wallet app's browser";
+const NO_WALLET_COMPUTER = 'On a computer: install a wallet extension';
 
 /** The wallet, or a plain sentence saying there is none. */
 function provider(): Eip1193Provider {
   const eth = (window as unknown as { ethereum?: Eip1193Provider }).ethereum;
-  if (!eth) throw new PlainError(isMobile()
-    ? 'No wallet in this browser. Open this page in your wallet’s browser (see the box at the top).'
-    : 'No wallet found. Install a browser wallet, then reload this page.');
+  if (!eth) throw new PlainError(`No wallet found. ${NO_WALLET_PHONE}. ${NO_WALLET_COMPUTER}, then reload this page.`);
   return eth;
 }
 
@@ -311,7 +328,7 @@ async function makeProof(): Promise<void> {
       binding: [BigInt(PRIVATE_CHAIN.chainId), BigInt(PRIVATE_TAP_ADDRESS), BigInt(from), id],
     });
     const y = evalSecretValue(secret.secret, q.x);
-    say(out, 'Making the proof. The first time downloads about 16 MB.');
+    say(out, 'Making the proof. The first time loads about 16 MB in the background. Nothing is saved to your files.');
     const result = await proveInWorker(inputs, {
       base,
       vk: lastProof?.vk,
@@ -338,11 +355,14 @@ async function sendAnswer(): Promise<void> {
 async function check(): Promise<void> {
   if (!lastProof) throw new PlainError('Make a proof first.');
   say('check-out', 'Checking…');
+  badge('check-badge', null);
   try {
     const ok = await verifyInWorker(lastProof.proof, lastProof.publicInputs, base, lastProof.vk);
+    badge('check-badge', ok ? 'verified' : 'rejected');
     say('check-out', ok ? 'The proof verifies for this question.' : 'The proof does NOT verify.');
   } catch {
     recordError('check could not run');
+    badge('check-badge', 'not-run');
     say('check-out', 'Could not check the proof in this browser. The page is otherwise unaffected.');
   }
 }
@@ -412,9 +432,7 @@ async function lookup(): Promise<void> {
 function showNoWallet(): void {
   if ((window as unknown as { ethereum?: unknown }).ethereum) return;
   ($('sec-nowallet') as HTMLElement).hidden = false;
-  say('nowallet-text', isMobile()
-    ? 'Open this page in your wallet’s browser. Phone wallets have a built-in browser: copy the link below and open it there. You can still look up questions here.'
-    : 'No wallet found in this browser. Install a browser wallet and reload. You can still look up questions here.');
+  say('nowallet-text', `No wallet was found in this browser. ${NO_WALLET_PHONE} (copy the link below and open it there), or ${NO_WALLET_COMPUTER}, then reload. You can still look up questions here.`);
 }
 
 function wire(): void {

@@ -22,12 +22,43 @@ export function hexToBytes(hex: string): Uint8Array {
 
 let session: Promise<VerifierSession> | null = null;
 
-/** Loads bb.js, sets up the setup data and computes the verification key once for this page. */
+// Bytes the verifier has loaded so far: the browser's own transfer sizes for its files (setup data, circuit,
+// the bb.js module), plus the inline wasm, which arrives as a data: URL through fetch. The page shows this as
+// a progress bar.
+let dataBytes = 0;
+const VERIFIER_FILE = /\/(crs|circuits)\/|\/assets\/barretenberg[^/]*\.js$/;
+
+export function verifierBytesLoaded(): number {
+  let n = dataBytes;
+  for (const e of performance.getEntriesByType('resource') as PerformanceResourceTiming[]) {
+    if (VERIFIER_FILE.test(e.name)) n += e.transferSize || e.decodedBodySize;
+  }
+  return n;
+}
+
+/** Counts the bytes of a data: URL response as they arrive. Other responses are counted by the browser. */
+function countDataUrl(url: string, res: Response): Response {
+  if (!url.startsWith('data:') || !res.body) return res;
+  const body = res.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        dataBytes += chunk.byteLength;
+        controller.enqueue(chunk);
+      },
+    }),
+  );
+  return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+}
+
 export function getVerifier(base = import.meta.env.BASE_URL): Promise<VerifierSession> {
   if (!session) {
     session = (async () => {
       const realFetch = globalThis.fetch.bind(globalThis);
-      const cfetch = crsFetch(base, realFetch);
+      const countingFetch: typeof fetch = async (input, init) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        return countDataUrl(url, await realFetch(input, init));
+      };
+      const cfetch = crsFetch(base, countingFetch);
       globalThis.fetch = cfetch;
       const { Barretenberg, BackendType, UltraHonkBackend } = await import('@aztec/bb.js');
       const api = await Barretenberg.new({ backend: BackendType.Wasm, skipSrsInit: true });
