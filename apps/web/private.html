@@ -91,15 +91,15 @@
       Get testnet OKB from the <a href="https://web3.okx.com/xlayer/faucet">faucet</a>.</p>
     <div style="margin-top:10px"><button type="button" class="btn" id="wallet-connect">Connect wallet</button> <span id="wallet-state" class="muted"></span></div>
     <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px">
-      <label>Allowed asker (blank = anyone) <input id="reg-asker" class="mono" style="width:300px"></label>
+      <label>Allowed asker (blank = anyone) <input id="reg-asker" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
       <label>Answer window <select id="reg-window">
         <option value="600">10 minutes</option><option value="3600" selected>1 hour</option><option value="86400">1 day</option><option value="604800">7 days</option>
       </select></label>
       <button type="button" class="btn" id="reg-go">Register commitment</button>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px">
-      <label>Owner <input id="ask-owner" class="mono" style="width:300px"></label>
-      <label>Commitment <input id="ask-commit" class="mono" style="width:300px"></label>
+      <label>Owner <input id="ask-owner" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
+      <label>Commitment <input id="ask-commit" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
       <label>Input x <input id="ask-x" type="number" min="0" value="0" style="width:90px"></label>
       <button type="button" class="btn" id="ask-go">Ask</button>
     </div>
@@ -110,7 +110,7 @@
     <h2 style="font-size:20px;margin-bottom:8px">3. Answer</h2>
     <p class="muted" style="font-size:15px">The proof is made in a separate worker and freed afterwards. Sending the answer makes it public, even if the transaction fails.</p>
     <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px">
-      <label>Question id <input id="ans-id" class="mono" style="width:320px"></label>
+      <label>Question id <input id="ans-id" class="mono" style="width:100%;max-width:100%;height:44px;box-sizing:border-box;margin-top:6px"></label>
       <button type="button" class="btn" id="ans-prove">Make proof</button>
       <button type="button" class="btn" id="ans-send" disabled>Send answer</button>
     </div>
