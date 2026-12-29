@@ -85,7 +85,12 @@
     </div>
     <p id="demo-answer" style="margin-top:12px"></p>
     <p id="demo-notice" class="muted" style="font-size:14px;margin-top:8px"></p>
+    <div id="demo-loading" hidden style="margin-top:8px">
+      <progress id="demo-bar" max="16" value="0" style="width:100%;max-width:420px;height:14px"></progress>
+      <p id="demo-mb" class="muted" style="font-size:14px;margin-top:4px" aria-live="polite"></p>
+    </div>
     <p id="demo-progress" aria-live="polite" style="margin-top:8px;font-size:14px"></p>
+    <span id="demo-badge" hidden></span>
     <p id="demo-result" aria-live="polite" style="margin-top:8px"></p>
     <p style="margin-top:16px"><a class="btn" href="#sec-hide">Now lock your own circuit →</a></p>
   </section>
@@ -178,8 +183,9 @@
   </section>
   <section class="panel" id="sec-check" style="margin-top:20px" aria-labelledby="check-title">
     <h2 id="check-title" style="font-size:20px;margin-bottom:8px">4. Check</h2>
-    <p class="muted" style="font-size:15px">Checks the last proof made on this page. The first check downloads the verifier and setup data (about 16 MB).</p>
+    <p class="muted" style="font-size:15px">Checks the last proof made on this page. The first check loads about 16 MB in the background. Nothing is saved to your files.</p>
     <button type="button" class="btn" id="check-go" disabled>Check the proof</button>
+    <span id="check-badge" hidden></span>
     <p id="check-out" aria-live="polite" style="margin-top:12px"></p>
   </section>
   <section class="panel" id="sec-lookup" style="margin-top:20px" aria-labelledby="lookup-title">
