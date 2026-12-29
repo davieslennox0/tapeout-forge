@@ -1,5 +1,6 @@
 // Read-only and simulation helpers for the page. Every call goes through an EIP-1193 provider (the wallet).
-import { assertTestnet, plainError, PlainError, SELECTORS } from './tap.js';
+import { assertTestnet, PlainError, SELECTORS } from './tap.js';
+import { stepError } from './errors.js';
 import { type Eip1193Provider } from './wallet.js';
 
 export interface QuestionState {
@@ -72,11 +73,11 @@ export async function ensureTestnet(p: Eip1193Provider, hexChainId: string, add?
   try {
     await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hexChainId }] });
   } catch (e) {
-    if ((e as { code?: number }).code !== UNRECOGNIZED_CHAIN || !add) throw new PlainError(plainError(e));
+    if ((e as { code?: number }).code !== UNRECOGNIZED_CHAIN || !add) throw stepError('network', e, 'wallet');
     try {
       await p.request({ method: 'wallet_addEthereumChain', params: [add] });
     } catch (addErr) {
-      throw new PlainError(plainError(addErr));
+      throw stepError('network', addErr, 'wallet');
     }
   }
   try {
@@ -121,19 +122,28 @@ export async function simulate(p: Eip1193Provider, from: string, to: string, dat
   try {
     return String(await p.request({ method: 'eth_call', params: [{ from, to, data }, block] }));
   } catch (e) {
-    throw new PlainError(plainError(e));
+    throw stepError('simulation', e, 'node');
   }
 }
 
 export async function readQuestion(p: Eip1193Provider, contract: string, id: bigint): Promise<QuestionState> {
-  return decodeQuestion(String(await p.request({ method: 'eth_call', params: [{ to: contract, data: encodeQuestionsCall(id) }, 'latest'] })));
+  try {
+    return decodeQuestion(String(await p.request({ method: 'eth_call', params: [{ to: contract, data: encodeQuestionsCall(id) }, 'latest'] })));
+  } catch (e) {
+    throw stepError('reading', e, 'node');
+  }
 }
 
 /** Polls for a receipt until it appears or the time limit passes. Returns whether it succeeded. */
 export async function waitForReceipt(p: Eip1193Provider, hash: string, timeoutMs = 120_000, pollMs = 2_000): Promise<boolean> {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
-    const r = (await p.request({ method: 'eth_getTransactionReceipt', params: [hash] })) as { status?: string } | null;
+    let r: { status?: string } | null;
+    try {
+      r = (await p.request({ method: 'eth_getTransactionReceipt', params: [hash] })) as { status?: string } | null;
+    } catch (e) {
+      throw stepError('confirming', e, 'node');
+    }
     if (r) return r.status === '0x1';
     await new Promise((res) => setTimeout(res, pollMs));
   }

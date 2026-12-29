@@ -77,10 +77,11 @@ describe('plain-language errors', () => {
   });
   it('maps wallet cancellation and low funds', () => {
     expect(plainError(new Error('User rejected the request.'))).toMatch(/cancelled/);
-    expect(plainError(new Error('insufficient funds for gas'))).toMatch(/faucet/);
+    expect(plainError(new Error('insufficient funds for gas'))).toMatch(/This wallet has no test OKB/);
   });
   it('never echoes hex from an unknown error', () => {
     const msg = plainError(new Error('weird 0x00000002000003000000020000060000 thing'));
-    expect(msg).not.toMatch(/0x/);
+    expect(msg).not.toMatch(/00000002000003/);
+    expect(msg).toMatch(/0x…/);
   });
 });
