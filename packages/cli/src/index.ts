@@ -235,7 +235,15 @@ function runExportSilicon(argv: string[]) {
   let nl: Netlist;
   if (/^\d+$/.test(target)) {
     // task ID: look up in the committed task-bank snapshot (packages/core/scripts/tasks.json).
-    const snapshot = JSON.parse(readFileSync(dataFile("tasks.json", "../../core/scripts/tasks.json"), "utf8"));
+    // The npm package does not ship that file, so task IDs need a clone of the repo there.
+    const taskBank = dataFile("tasks.json", "../../core/scripts/tasks.json");
+    if (!existsSync(taskBank)) {
+      throw new Error(
+        "forgeout export-silicon: task IDs need a clone of the repo (the FabX task bank is not in the npm package). " +
+          "Pass a netlist file instead: forgeout export-silicon <netlist-hex-file> --nin N --nout M"
+      );
+    }
+    const snapshot = JSON.parse(readFileSync(taskBank, "utf8"));
     const task = snapshot.tasks.find((t: any) => t.id === Number(target));
     if (!task) throw new Error(`forgeout export-silicon: task ${target} not found in the bundled task bank`);
     const hex = task.netlistHex.replace(/^0x/i, "");
@@ -447,14 +455,15 @@ const USAGE =
   "       exit 0 = PASS, 1 = FAIL, 2 = bad input or not supported)\n" +
   "  forgeout replay\n" +
   "  forgeout calldata <file-or-hex> --nin N --nout M   (dry-run only - never sends a transaction)\n" +
-  "  forgeout export-silicon <task-id|netlist-hex-file> [--nin N --nout M] [--slug name] [--out dir]\n" +
+  "  forgeout export-silicon <netlist-hex-file> --nin N --nout M [--slug name] [--out dir]\n" +
+  "      (task IDs work from a clone of the repo only; the npm package has no task bank)\n" +
   "      (writes a local repo directory only - never pushes, never submits, never pays)\n\n" +
   "examples:\n" +
   '  forgeout optimize circuit.expr --format expr --objective area --cref 1728\n' +
   "  forgeout verify-onchain --processor 0x87BFCa3494Aa228fF589ab9B642143A5e8c8F9a6 --id 65 --inputs 0x07\n" +
   "  forgeout replay\n" +
   "  forgeout calldata netlist.hex --nin 4 --nout 1\n" +
-  "  forgeout export-silicon 12 --slug gc012\n\n" +
+  "  forgeout export-silicon netlist.hex --nin 4 --nout 1 --slug gc012\n\n" +
   "exit codes: 0 on success (and on `verified: true` / all tasks OK); 1 on any error, bad input, or " +
   "a verification/equivalence failure, or an export-silicon refusal. Nothing here ever sends a real " +
   "transaction or submits/pays for fabrication - verify-onchain and calldata are read-only/dry-run " +

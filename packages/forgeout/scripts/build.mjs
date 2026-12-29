@@ -29,7 +29,6 @@ await build({
 
 // Data the CLI reads at runtime (see dataFile() in packages/cli/src/index.ts).
 copyFileSync(join(repo, "docs/FABX-REPLAY.md"), join(dist, "data/FABX-REPLAY.md"));
-copyFileSync(join(repo, "packages/core/scripts/tasks.json"), join(dist, "data/tasks.json"));
 // The optional ABC step (used only when yosys-abc is on PATH): the helper and its genlib, which must sit together.
 copyFileSync(join(repo, "packages/core/scripts/abc_map.py"), join(dist, "data/abc_map.py"));
 copyFileSync(join(repo, "packages/core/scripts/nand.genlib"), join(dist, "data/nand.genlib"));

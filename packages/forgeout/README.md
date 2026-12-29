@@ -18,7 +18,7 @@ forgeout verify --original <file> --optimized <file> [--nin N --nout M]
 forgeout verify-onchain --processor <addr> --id <n> --inputs <hex> [--netlist-hex <file> --nin N --nout N]
 forgeout replay
 forgeout calldata <file-or-hex> --nin N --nout M      (needs Foundry's cast; dry run, never sends)
-forgeout export-silicon <task-id|netlist-hex-file> [--nin N --nout M] [--slug name] [--out dir]
+forgeout export-silicon <netlist-hex-file> --nin N --nout M [--slug name] [--out dir]
 ```
 
 Run `forgeout` with no arguments for the full usage text.
@@ -57,10 +57,14 @@ works from any folder, and it does not re-run the optimizer.
 ### export-silicon
 
 Writes a Tiny Tapeout repository directory (`src/`, `info.yaml`, `README.md`) for one circuit. It
-only writes local files. It never pushes, submits, or pays for fabrication.
+only writes local files. It never pushes, submits, or pays for fabrication. Pass a netlist file with
+`--nin` and `--nout`. Task IDs (for example `12`) need a clone of the repository, because the npm
+package does not include the FabX task bank.
 
 ```
-forgeout export-silicon 12 --slug gc012 --out ./gc012-silicon
+echo "(a&b)|(c&d)" > four.expr
+forgeout optimize four.expr --format expr --objective area --out netlist.hex
+forgeout export-silicon netlist.hex --nin 4 --nout 1 --slug gc012 --out ./gc012-silicon
 ```
 
 ### calldata
